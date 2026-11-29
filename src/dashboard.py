@@ -3,7 +3,7 @@
 import lamp_types
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-import os
+import config
 import threading
 import time
 from hue_client import read_bridge_statuses
@@ -130,12 +130,9 @@ def _refresh():
             if scene.get('present') is not False and not scene.get('ignored') and not scene.get('removed')
         ),
         'features': {
-            k: os.environ.get(v) == '1'
-            for k, v in (
-                ('control', 'HUE_WRITES_ENABLED'),
-                ('rgb', 'HUE_COLOR_ENABLED'),
-                ('white', 'HUE_WHITE_ENABLED'),
-            )
+            'control': config.writes_enabled(),
+            'rgb': config.color_enabled(),
+            'white': config.white_enabled(),
         },
     }
     return result

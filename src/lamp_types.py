@@ -3,7 +3,7 @@
 from functools import lru_cache
 import json
 from pathlib import Path
-import os
+import config
 
 
 @lru_cache(maxsize=1)
@@ -41,18 +41,13 @@ def commands(light):
     items = [{'id': 'switch', 'name': 'Ein/Aus', 'body_on': '{"on":true}', 'body_off': '{"on":false}', 'analog': False}]
     if 'brightness' in caps:
         items.append({'id': 'dim', 'name': 'Dimmen', 'body_on': '{"brightness":<v>}', 'body_off': '', 'analog': True})
-    if 'temperature' in caps and os.environ.get('HUE_WHITE_ENABLED') == '1':
+    if 'temperature' in caps and config.white_enabled():
         items.append(
             {'id': 'tw', 'name': 'Tunable White', 'body_on': '{"loxone_lumitech":<v>}', 'body_off': '', 'analog': True}
         )
-    if 'rgb' in caps and os.environ.get('HUE_COLOR_ENABLED') == '1':
+    if 'rgb' in caps and config.color_enabled():
         items.append({'id': 'rgb', 'name': 'RGB', 'body_on': '{"loxone_rgb":<v>}', 'body_off': '', 'analog': True})
-    if (
-        'rgb' in caps
-        and 'temperature' in caps
-        and os.environ.get('HUE_WHITE_ENABLED') == '1'
-        and os.environ.get('HUE_COLOR_ENABLED') == '1'
-    ):
+    if 'rgb' in caps and 'temperature' in caps and config.white_enabled() and config.color_enabled():
         items.append(
             {
                 'id': 'lumitech',

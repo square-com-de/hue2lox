@@ -6,6 +6,7 @@ import re
 import unicodedata
 import json
 import os
+import config
 from pathlib import Path
 import tempfile
 import threading
@@ -20,7 +21,7 @@ def registry_path():
 
 
 def state_dir():
-    return Path(os.environ.get('HUE_STATE_DIR', '/data'))
+    return config.state_dir()
 
 
 def short_slug(name):
