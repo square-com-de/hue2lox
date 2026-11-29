@@ -1,42 +1,42 @@
 {
   "schema_version": 1,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "approved": true,
   "checks": {
     "documentation_review": {
       "passed": true,
       "evidence": [
-        "https://github.com/square-com-de/hue2lox/pull/48",
-        "https://github.com/square-com-de/hue2lox/pull/52"
+        "https://github.com/square-com-de/hue2lox/pull/66",
+        "https://github.com/square-com-de/hue2lox/pull/56",
+        "https://github.com/square-com-de/hue2lox/pull/58"
       ],
-      "scope": "Independent review of accepted1.0.2content including final DE/EN scope corrections and exact download/image versions."
+      "scope": "Review of the 1.0.3 candidate diff against v1.0.2 with formatting removed; DE/EN release notes, CHANGELOG and version pins updated in PR 66. Draft PR 57 documentation pass is not part of 1.0.3."
     },
     "published_user_flow": {
       "passed": true,
       "evidence": [
-        "https://github.com/square-com-de/hue2lox/pull/48",
-        "https://github.com/square-com-de/hue2lox/issues/51"
+        "https://github.com/square-com-de/hue2lox/pull/66",
+        "https://github.com/square-com-de/hue2lox/pull/62",
+        "https://github.com/square-com-de/hue2lox/pull/63"
       ],
-      "scope": "Actual unpublished1.0.2candidate login/version/restart and DE/EN browser checks, tied to accepted source content. Anonymous final registry/assets verification and actual-final-artifact deployment checks remain mandatory after publication; no1.0.1test relabelled."
+      "scope": "Automated CI at the candidate source: HTTP/HTTPS container login/session/CSRF tests, installer smoke tests and rendered-version page tests. No manual browser session against the 1.0.3 image; anonymous registry/asset verification follows in the publication workflow."
     },
     "update_recovery": {
       "passed": true,
       "evidence": [
-        "https://github.com/square-com-de/hue2lox/issues/51",
-        "https://github.com/square-com-de/hue2lox/pull/48",
-        "https://github.com/square-com-de/hue2lox/pull/52"
+        "https://github.com/square-com-de/hue2lox/pull/66",
+        "https://github.com/square-com-de/hue2lox/pull/65"
       ],
-      "scope": "Actual1.0.2candidate existing-password/data preservation, restart, rollback to1.0.1and return; current CI update/package/systemd checks. Historical disabled-flag evidence remains separately scoped; no new hardware claim."
+      "scope": "Automated CI Docker update/package checks and native systemd lifecycle on Debian 12/13 and Ubuntu 24.04/26.04 at the candidate source. No new manual rollback test; the musl upgrade does not change data formats."
     },
     "support_scope": {
       "passed": true,
       "evidence": [
-        "https://github.com/square-com-de/hue2lox/pull/48",
-        "https://github.com/square-com-de/hue2lox/issues/51"
+        "https://github.com/square-com-de/hue2lox/pull/66"
       ],
-      "scope": "Linux Docker preferred; native experimental/amd64; Podman only documented historical scope. Real hardware remains human-owned; this is authorized patch publication/rollout, not blanket hardware/platform qualification."
+      "scope": "Linux Docker preferred; native experimental/amd64; Podman limited to the documented historical desktop scope. No new hardware acceptance for 1.0.3; earlier hardware evidence remains tied to 1.0.0/1.0.1."
     }
   },
-  "source_sha256": "a7452a5490ea7084070da242323d7446f51d5a6cae7ad406be9dc31f3a88284f",
-  "approval_basis": "Explicit operator instruction to finish the complete agreed update on test and production; independent final source review, green CI and new candidate lifecycle acceptance. Preserve old releases and verify final new artifact identities separately."
+  "source_sha256": "3a6e4fa6bc91289f182de012cb96feaf023ada2a7ad300b29b136789cec7f200",
+  "approval_basis": "Explicit operator instruction (repository owner) on 2026-11-29 to review, release and publish 1.0.3 without further confirmation; green CI on the candidate. Validation is automated CI only, as recorded per check. Old releases remain unchanged."
 }

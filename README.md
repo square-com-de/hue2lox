@@ -26,7 +26,7 @@ For a **new installation** on a Linux server or VM with Docker Engine, Docker Co
 ```sh
 mkdir hue2lox &&
 cd hue2lox &&
-curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.2/docker/compose.quickstart.yaml &&
+curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.3/docker/compose.quickstart.yaml &&
 docker compose up -d --wait &&
 docker compose ps
 ```
@@ -37,7 +37,7 @@ docker compose ps
 
 **This starts HTTP, without TLS.** Use it only on a trusted LAN. HTTPS requires explicit setup: [Traefik/reverse proxy or direct certificates](docs/CONTAINER-SETUP.md#http-or-https). For a custom hostname/proxy, configure `HUE_PUBLIC_URL` in the container environment. It does not enable TLS by itself. Port 8443/18443 alone does not mean HTTPS.
 
-This quick start pins the currently published **1.0.2**, not an unpublished candidate or `latest`. [Release and checksums](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.2) · [Runtime scope](docs/RUNTIME-SUPPORT.md).
+This quick start pins the currently published **1.0.3**, not an unpublished candidate or `latest`. [Release and checksums](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.3) · [Runtime scope](docs/RUNTIME-SUPPORT.md).
 
 ## First use
 
