@@ -98,7 +98,7 @@ class LampUsageAPITests(unittest.TestCase):
         self.assertEqual(self.request('/api/admin/lights/usage', body)[0], 401)
         self.login()
         self.assertEqual(self.request('/api/admin/lights/usage', body, {'X-CSRF-Token': ''})[0], 403)
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             self.assertEqual(self.request('/api/admin/lights/usage', body)[0], 200)
             self.assertEqual(loxone_export.lights()[0]['enabled_modes'], ['switch', 'dim'])
             write.assert_not_called()
@@ -114,7 +114,7 @@ class LampUsageAPITests(unittest.TestCase):
         self.assertEqual(self.request(path, body)[0], 401)
         self.login()
         self.assertEqual(self.request(path, body, {'X-CSRF-Token': ''})[0], 403)
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             self.assertEqual(self.request(path, body)[0], 200)
             for invalid in ('<svg>', None, {}, 'constructor'):
                 self.assertEqual(self.request(path, {**body, 'icon': invalid})[0], 400)
@@ -156,7 +156,7 @@ class LampUsageAPITests(unittest.TestCase):
         self.login()
         with (
             patch.dict(os.environ, {'HUE_COLOR_ENABLED': '0'}),
-            patch('app.write_state', return_value={'status': 'accepted'}) as write,
+            patch('control_api.write_state', return_value={'status': 'accepted'}) as write,
         ):
             self.assertEqual(
                 self.request(

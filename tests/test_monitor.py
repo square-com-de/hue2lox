@@ -132,7 +132,7 @@ class MonitorAPITests(unittest.TestCase):
         auth = {'Authorization': 'Bearer ' + 't' * 48}
         path = '/hue-go/state'
         secret = 'TEST-ONLY-SECRET-123456789012345678901234567'
-        with patch('app.write_state', return_value={'status': 'accepted'}) as write:
+        with patch('control_api.write_state', return_value={'status': 'accepted'}) as write:
             self.assertEqual(self.request(path, {'brightness': 47}, auth, method='PUT')[0], 200)
             self.assertEqual(self.request(path, {'brightness': secret}, auth, method='PUT')[0], 400)
             self.assertEqual(
@@ -161,7 +161,7 @@ class MonitorAPITests(unittest.TestCase):
     def test_hue_errors_are_generic_and_monitor_does_not_trigger_writes(self):
         self.login()
         self.request('/api/admin/monitor/start', {})
-        with patch('app.write_state', side_effect=ValueError('PRIVATE_HUE_KEY')):
+        with patch('control_api.write_state', side_effect=ValueError('PRIVATE_HUE_KEY')):
             self.assertEqual(
                 self.request('/hue-go/state', {'on': True}, {'Authorization': 'Bearer ' + 't' * 48}, method='PUT')[0],
                 502,
@@ -169,7 +169,7 @@ class MonitorAPITests(unittest.TestCase):
         event = monitor.snapshot()['events'][0]
         self.assertEqual(event['result'], 'bridge_command_failed')
         self.assertNotIn('PRIVATE', json.dumps(event))
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             self.request('/api/admin/monitor')
             self.request('/api/admin/monitor/stop', {})
             self.request('/api/admin/monitor/clear', {})
@@ -177,7 +177,7 @@ class MonitorAPITests(unittest.TestCase):
             write.assert_not_called()
 
     def test_disabled_monitor_and_health_do_not_record(self):
-        with patch('app.write_state', return_value={'status': 'accepted'}):
+        with patch('control_api.write_state', return_value={'status': 'accepted'}):
             self.request('/hue-go/state', {'on': True}, {'Authorization': 'Bearer ' + 't' * 48}, method='PUT')
         self.assertEqual(monitor.snapshot()['events'], [])
         monitor.start()
@@ -187,7 +187,7 @@ class MonitorAPITests(unittest.TestCase):
     def test_invalid_body_visible_before_validation_without_writes(self):
         monitor.start()
         auth = {'Authorization': 'Bearer ' + 't' * 48}
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             for body in [{'loxone_rgb': 201004847}, {'loxone_rgb': '100100100'}, {'brightness': 101}]:
                 self.assertEqual(self.request('/hue-go/state', body, auth, method='PUT')[0], 400)
                 event = monitor.snapshot()['events'][-1]
@@ -233,7 +233,7 @@ class MonitorAPITests(unittest.TestCase):
             c.close()
             return status, monitor.snapshot()['events'][-1]
 
-        with patch('app.write_state', return_value={'status': 'accepted'}) as write:
+        with patch('control_api.write_state', return_value={'status': 'accepted'}) as write:
             status, event = send(payload, len(payload))
             self.assertEqual(status, 200)
             self.assertEqual(event['framing']['read_bytes'], len(payload))

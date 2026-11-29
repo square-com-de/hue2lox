@@ -108,7 +108,7 @@ class ControlEndpointTests(unittest.TestCase):
         return result
 
     def test_default_disabled_and_unauthorized_never_write(self):
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             self.assertEqual(self.request('{"on":true}', self.token)[0], 403)
             os.environ['HUE_WRITES_ENABLED'] = '1'
             self.assertEqual(self.request('{"on":true}')[0], 401)
@@ -118,17 +118,17 @@ class ControlEndpointTests(unittest.TestCase):
 
     def test_bad_input_never_writes(self):
         os.environ['HUE_WRITES_ENABLED'] = '1'
-        with patch('app.write_state') as write:
+        with patch('control_api.write_state') as write:
             for body in ['not json', '{"brightness":101}', '{"brightness":NaN}', '{"on":0}', '[]', '{}', 'x' * 1025]:
                 self.assertEqual(self.request(body, self.token)[0], 400)
             write.assert_not_called()
 
     def test_authorized_command_and_generic_bridge_error(self):
         os.environ['HUE_WRITES_ENABLED'] = '1'
-        with patch('app.write_state', return_value={'status': 'accepted'}) as write:
+        with patch('control_api.write_state', return_value={'status': 'accepted'}) as write:
             self.assertEqual(self.request('{"brightness":30}', self.token), (200, b'{"status":"accepted"}'))
             write.assert_called_once_with({'brightness': 30})
-        with patch('app.write_state', side_effect=RuntimeError('SECRET')):
+        with patch('control_api.write_state', side_effect=RuntimeError('SECRET')):
             status, body = self.request('{"on":false}', self.token)
             self.assertEqual(status, 502)
             self.assertNotIn(b'SECRET', body)

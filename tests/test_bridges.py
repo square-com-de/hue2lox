@@ -309,7 +309,7 @@ class BridgeEndpointTests(unittest.TestCase):
                 'app.bridge_admin.pair_bridge',
                 return_value={'bridge': {'id': 'new', 'light_count': 3}, 'inventory_ready': True},
             ),
-            patch('app.write_state') as write,
+            patch('control_api.write_state') as write,
         ):
             self.assertEqual(self.request('/api/admin/bridges/pair', {'id': 'new'})[0], 200)
             write.assert_not_called()

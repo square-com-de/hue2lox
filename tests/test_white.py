@@ -63,14 +63,14 @@ class WhiteEndpointTests(unittest.TestCase):
         os.environ['HUE_WRITES_ENABLED'] = '1'
         with (
             patch.dict(os.environ, {'HUE_WHITE_ENABLED': '0', 'HUE_COLOR_ENABLED': '1'}),
-            patch('app.write_state') as write,
+            patch('control_api.write_state') as write,
         ):
             self.assertEqual(self.request('{"kelvin":2700}', self.token)[0], 403)
             self.assertEqual(self.request('{"loxone_lumitech":200302700}', self.token)[0], 403)
             write.assert_not_called()
         with (
             patch.dict(os.environ, {'HUE_WHITE_ENABLED': '1', 'HUE_COLOR_ENABLED': '1'}),
-            patch('app.write_state', return_value={'status': 'accepted'}) as write,
+            patch('control_api.write_state', return_value={'status': 'accepted'}) as write,
         ):
             self.assertEqual(self.request('{"loxone_lumitech":200302700}', self.token)[0], 200)
             write.assert_called_once_with({'loxone_lumitech': 200302700})
@@ -79,7 +79,7 @@ class WhiteEndpointTests(unittest.TestCase):
         os.environ['HUE_WRITES_ENABLED'] = '1'
         with (
             patch.dict(os.environ, {'HUE_WHITE_ENABLED': '1', 'HUE_COLOR_ENABLED': '0'}),
-            patch('app.write_state') as write,
+            patch('control_api.write_state') as write,
         ):
             self.assertEqual(self.request('{"loxone_lumitech":100}', self.token)[0], 403)
             write.assert_not_called()

@@ -27,7 +27,7 @@ def assert_ready(test, values):
         )
         with (
             patch.dict(os.environ, settings, clear=True),
-            patch('app.write_state', return_value={'status': 'accepted'}) as write,
+            patch('control_api.write_state', return_value={'status': 'accepted'}) as write,
         ):
             light = loxone_export.lights()[0]
             test.assertTrue(light['writes_enabled'])

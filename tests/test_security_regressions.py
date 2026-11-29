@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import app
+import control_api
 import hue_client
 from tests import test_admin
 
@@ -23,10 +24,10 @@ class StrictJSONTests(unittest.TestCase):
             b'[' * 2000 + b'0' + b']' * 2000,
         ):
             with self.subTest(body_size=len(body)), self.assertRaises(ValueError):
-                app.parse_request_json(body)
-        self.assertEqual(app.parse_request_json(b'{"on":false}'), {'on': False})
+                control_api.parse_request_json(body)
+        self.assertEqual(control_api.parse_request_json(b'{"on":false}'), {'on': False})
         text = {'name': 'escaped " quote, brackets ' + '[' * 100 + ' and backslash ' + chr(92)}
-        self.assertEqual(app.parse_request_json(json.dumps(text).encode()), text)
+        self.assertEqual(control_api.parse_request_json(json.dumps(text).encode()), text)
 
     def test_body_timeout_is_total_not_reset_by_each_byte(self):
         handler = object.__new__(app.Handler)

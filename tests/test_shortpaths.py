@@ -82,7 +82,7 @@ class ShortPathAPITests(unittest.TestCase):
         auth = {'Authorization': 'Bearer ' + 't' * 48}
         request_monitor.start()
         try:
-            with patch('app.write_state', return_value={'status': 'accepted'}) as write:
+            with patch('control_api.write_state', return_value={'status': 'accepted'}) as write:
                 self.assertEqual(self.request(path, {'brightness': 20}, auth, method='PUT')[0], 200)
                 self.assertEqual(request_monitor.snapshot()['events'][-1]['path'], path)
                 self.assertEqual(self.request(path, {'brightness': 20}, method='PUT')[0], 401)
