@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4
+
+- Overview no longer fails with HTTP 503 while Loxone sends frequent scene commands: interrupted refreshes are retried.
+- Control commands check the token before resolving the light/scene path, so names cannot be probed without it.
+- Documentation overhaul: current docs separated from historical reports (docs/INDEX.md), scene on/off vs. recall explained, backup types distinguished, configuration locations and direct HTTPS documented; new README screenshot.
+- Internal structure: routing tables in app.py; config.py, static_assets.py and control_api.py; shared web UI helpers. No other behaviour change.
+- Übersicht bleibt bei häufigen Szenenbefehlen verfügbar, Steuer-Token wird vor der Pfadauflösung geprüft, Dokumentation überarbeitet, neuer README-Screenshot und aufgeräumte Codestruktur. Daten und Bedienung bleiben unverändert.
+
+[Details / Hinweise](docs/RELEASE-NOTES-1.0.4.md)
+
 ## 1.0.3
 
 - Security: upgrade musl and musl-utils to 1.2.6-r3 on top of the pinned base image (CVE-2026-107891); compliance evidence updated for AMD64/ARM64.
