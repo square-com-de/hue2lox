@@ -1,4 +1,5 @@
 """Shared initialization stays private and certificate-free for HTTP deployments."""
+
 import json
 import os
 from pathlib import Path
@@ -20,10 +21,15 @@ class HttpStateTests(unittest.TestCase):
                     run.assert_not_called()
             finally:
                 os.umask(previous)
-            self.assertEqual(json.loads((root / 'state/registry.json').read_text()),
-                             {'schema_version': 1, 'bridges': []})
-            for name, mode in [('state', 0o700), ('secrets', 0o700),
-                               ('state/admin_auth.json', 0o600), ('secrets/control_token', 0o400)]:
+            self.assertEqual(
+                json.loads((root / 'state/registry.json').read_text()), {'schema_version': 1, 'bridges': []}
+            )
+            for name, mode in [
+                ('state', 0o700),
+                ('secrets', 0o700),
+                ('state/admin_auth.json', 0o600),
+                ('secrets/control_token', 0o400),
+            ]:
                 self.assertEqual((root / name).stat().st_mode & 0o777, mode)
             self.assertEqual({p.name for p in root.iterdir()}, {'state', 'secrets'})
             before = (root / 'state/admin_auth.json').read_bytes()

@@ -1,4 +1,5 @@
 """Offline source identity and local automatic package preparation."""
+
 import importlib.util
 import json
 from pathlib import Path
@@ -26,7 +27,20 @@ class NativeAssistantTests(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(ROOT / name, target)
-            for command in (['git', 'init'], ['git', 'add', '.'], ['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'offline fixture']):
+            for command in (
+                ['git', 'init'],
+                ['git', 'add', '.'],
+                [
+                    'git',
+                    '-c',
+                    'user.name=Test',
+                    '-c',
+                    'user.email=test@example.invalid',
+                    'commit',
+                    '-m',
+                    'offline fixture',
+                ],
+            ):
                 subprocess.run(command, cwd=root, check=True, capture_output=True)
             metadata = assistant.build_source(output, root)
             self.assertEqual(json.loads((output / 'package.json').read_text()), metadata)

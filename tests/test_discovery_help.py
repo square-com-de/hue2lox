@@ -1,4 +1,5 @@
 """Exercise the exact copyable commands, offline, using local tool fixtures."""
+
 import json
 import os
 from pathlib import Path
@@ -42,10 +43,13 @@ class DiscoveryHelpTests(unittest.TestCase):
                 path.write_text('#!/bin/bash\n' + body + '\n')
                 path.chmod(0o755)
             # capture uses background processes: wait for a fixture marker instead of a real delay.
-            (Path(work) / 'sleep').write_text('#!/bin/bash\nfor i in {1..200}; do [ -e "$FIXTURE_READY" ] && { rm "$FIXTURE_READY"; exit 0; }; /bin/sleep 0.01; done\nexit 1\n')
+            (Path(work) / 'sleep').write_text(
+                '#!/bin/bash\nfor i in {1..200}; do [ -e "$FIXTURE_READY" ] && { rm "$FIXTURE_READY"; exit 0; }; /bin/sleep 0.01; done\nexit 1\n'
+            )
             env = dict(os.environ, PATH=work + ':' + os.environ['PATH'], FIXTURE_READY=work + '/ready')
-            return subprocess.run(['bash'], input=command(platform, lang), env=env, text=True,
-                                  capture_output=True, timeout=10)
+            return subprocess.run(
+                ['bash'], input=command(platform, lang), env=env, text=True, capture_output=True, timeout=10
+            )
 
     def test_macos_resolves_all_and_deduplicates(self):
         fixture = '''case "$1" in
@@ -76,7 +80,8 @@ touch "$FIXTURE_READY"'''
             self.assertIn('Keine Bridges gefunden', result.stdout)
 
     def test_copy_secure_http_and_manual_fallback(self):
-        js = """
+        js = (
+            """
 let selected=false, removed=0, copied='', legacy=false;
 const code={textContent:'whole command'}, status={textContent:''};
 Object.defineProperty(global,'navigator',{value:{clipboard:{writeText:async text=>{copied=text;}}},configurable:true});
@@ -85,7 +90,9 @@ global.document={getElementById:()=>null,body:{append(){}},
  createElement:()=>({style:{},setAttribute(){},select(){},remove(){removed++;}}),
  execCommand:()=>legacy,createRange:()=>({selectNodeContents(){}})};
 function t(k){return k;}
-""" + (ROOT / 'web/discovery-help.js').read_text() + """
+"""
+            + (ROOT / 'web/discovery-help.js').read_text()
+            + """
 (async()=>{
  await copyDiscoveryCommand(code,status);
  if(copied!=='whole command'||!status.textContent.startsWith('Kopiert'))throw Error('modern');
@@ -96,4 +103,5 @@ function t(k){return k;}
  if(!selected||removed!==2||!status.textContent.includes('markiert'))throw Error('manual fallback');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 """
+        )
         subprocess.run(['node', '-e', js], check=True)

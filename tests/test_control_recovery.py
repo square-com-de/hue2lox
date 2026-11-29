@@ -6,7 +6,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-SPEC = importlib.util.spec_from_file_location('recover_control', Path(__file__).resolve().parents[1] / 'scripts/recover-control-flags.py')
+SPEC = importlib.util.spec_from_file_location(
+    'recover_control', Path(__file__).resolve().parents[1] / 'scripts/recover-control-flags.py'
+)
 recovery = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(recovery)
 
@@ -27,7 +29,9 @@ class ControlRecoveryTests(unittest.TestCase):
             result = subprocess.run(command + ['--check'], capture_output=True, text=True, check=True)
             self.assertNotIn('fixture-not-for-output', result.stdout + result.stderr)
             self.assertEqual(path.read_text(), original)
-            result = subprocess.run(command + ['--enable-supported-control'], capture_output=True, text=True, check=True)
+            result = subprocess.run(
+                command + ['--enable-supported-control'], capture_output=True, text=True, check=True
+            )
             self.assertNotIn('fixture-not-for-output', result.stdout + result.stderr)
             self.assertEqual(set(recovery.inspect(path)[4].values()), {'1'})
 
@@ -35,7 +39,9 @@ class ControlRecoveryTests(unittest.TestCase):
         for filename, mode in (('.env', 0o600), ('settings.env', 0o640)):
             with self.subTest(filename=filename), tempfile.TemporaryDirectory() as temporary:
                 path = Path(temporary).resolve() / filename
-                original = b'# retained\r\nOPERATOR_SETTING=keep\r\n' + b''.join((flag + '=0\r\n').encode() for flag in recovery.FLAGS)
+                original = b'# retained\r\nOPERATOR_SETTING=keep\r\n' + b''.join(
+                    (flag + '=0\r\n').encode() for flag in recovery.FLAGS
+                )
                 path.write_bytes(original)
                 path.chmod(mode)
                 before = path.stat()
@@ -46,8 +52,10 @@ class ControlRecoveryTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), original.replace(b'_ENABLED=0', b'_ENABLED=1'))
                 self.assertEqual(backup.read_bytes(), original)
                 self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
-                self.assertEqual((path.stat().st_mode & 0o777, path.stat().st_uid, path.stat().st_gid),
-                                 (mode, before.st_uid, before.st_gid))
+                self.assertEqual(
+                    (path.stat().st_mode & 0o777, path.stat().st_uid, path.stat().st_gid),
+                    (mode, before.st_uid, before.st_gid),
+                )
                 self.assertIsNone(recovery.enable(path)[1])
 
     def test_ambiguous_missing_or_symbolic_settings_are_never_changed(self):

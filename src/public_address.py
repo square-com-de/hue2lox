@@ -1,4 +1,5 @@
 """Explicit proxy URL, or a request-local direct address for desktop/LAN use."""
+
 from contextvars import ContextVar
 import ipaddress
 import os
@@ -13,11 +14,15 @@ def direct_url(host, tls=False):
         raise ValueError('invalid direct host')
     url = ('https://' if tls else 'http://') + host
     parsed = urlsplit(url)
-    port = parsed.port
+    parsed.port  # Accessing .port raises ValueError for an invalid port.
     name = parsed.hostname
     if name != 'localhost':
         address = ipaddress.ip_address(name)
-        if address.is_unspecified or address.is_multicast or not (address.is_private or address.is_loopback or address.is_link_local):
+        if (
+            address.is_unspecified
+            or address.is_multicast
+            or not (address.is_private or address.is_loopback or address.is_link_local)
+        ):
             raise ValueError('configure public URL for this host')
     return url
 
@@ -31,7 +36,15 @@ def public_url():
             url = scheme + '://localhost:' + os.environ.get('PORT', '8443')
     url = url.rstrip('/')
     parsed = urlsplit(url)
-    if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+    if (
+        parsed.scheme not in ('http', 'https')
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
         raise ValueError('invalid public URL')
     parsed.port
     return url

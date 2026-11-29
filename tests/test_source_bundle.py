@@ -1,4 +1,5 @@
 """Regression checks for complete, hash-checked source collection."""
+
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -60,11 +61,12 @@ class SourceBundleTests(unittest.TestCase):
                 bundle.validate_base()
 
     def test_removed_package_tooling_must_not_reappear_in_runtime(self):
-        records = [{'name': 'python', 'version': '3.15.0'},
-                   {'name': 'pip', 'version': '26.2.1', 'runtime': False},
-                   {'name': 'msgpack', 'version': '1.1.2', 'kind': 'pip-vendored', 'runtime': False}]
-        inventory = {'apk_packages': [], 'vendored_packages': [],
-                     'python_packages': [], 'python_version': '3.15.0'}
+        records = [
+            {'name': 'python', 'version': '3.15.0'},
+            {'name': 'pip', 'version': '26.2.1', 'runtime': False},
+            {'name': 'msgpack', 'version': '1.1.2', 'kind': 'pip-vendored', 'runtime': False},
+        ]
+        inventory = {'apk_packages': [], 'vendored_packages': [], 'python_packages': [], 'python_version': '3.15.0'}
         bundle.verify_inventory(records, inventory, 'amd64')
         inventory['python_packages'] = [{'name': 'pip', 'version': '26.2.1'}]
         with self.assertRaisesRegex(ValueError, 'Python package inventory differs'):

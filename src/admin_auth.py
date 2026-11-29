@@ -1,4 +1,5 @@
 """Local administrator credentials; opaque, expiring in-memory sessions."""
+
 import base64
 import hashlib
 import hmac
@@ -12,7 +13,6 @@ import tempfile
 from public_address import public_url
 
 
-
 def secure_cookies():
     """Secure cookies need an HTTPS public URL (built-in TLS or a reverse proxy); plain HTTP gets plain cookies."""
     return public_url().lower().startswith('https://')
@@ -24,7 +24,17 @@ def cookie_name():
 
 
 def session_cookie(value, max_age):
-    return cookie_name() + '=' + value + '; Path=/; HttpOnly' + ('; Secure' if secure_cookies() else '') + '; SameSite=Strict; Max-Age=' + str(max_age)
+    return (
+        cookie_name()
+        + '='
+        + value
+        + '; Path=/; HttpOnly'
+        + ('; Secure' if secure_cookies() else '')
+        + '; SameSite=Strict; Max-Age='
+        + str(max_age)
+    )
+
+
 LOCK = threading.Lock()
 CREDENTIAL_LOCK = threading.RLock()
 SESSIONS = {}
@@ -38,12 +48,23 @@ def credential_path():
 
 
 def create_credentials(username, password):
-    if type(username) is not str or not username or len(username) > 64 or type(password) is not str or not 5 <= len(password) <= 256:
+    if (
+        type(username) is not str
+        or not username
+        or len(username) > 64
+        or type(password) is not str
+        or not 5 <= len(password) <= 256
+    ):
         raise ValueError('Use a username and a password of 5–256 characters')
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000, dklen=32)
-    return {'version': 1, 'algorithm': 'pbkdf2-sha256-600000', 'username': username, 'salt': base64.b64encode(salt).decode(),
-            'hash': base64.b64encode(digest).decode()}
+    return {
+        'version': 1,
+        'algorithm': 'pbkdf2-sha256-600000',
+        'username': username,
+        'salt': base64.b64encode(salt).decode(),
+        'hash': base64.b64encode(digest).decode(),
+    }
 
 
 def configured():
@@ -60,9 +81,12 @@ def verify_password(username, password):
     salt = base64.b64decode(data['salt'], validate=True)
     expected = base64.b64decode(data['hash'], validate=True)
     actual = hashlib.pbkdf2_hmac('sha256', password.encode(), salt, 600000, dklen=32)
-    return (data['version'] == 1 and data['algorithm'] == 'pbkdf2-sha256-600000' and
-            hmac.compare_digest(actual, expected) and
-            hmac.compare_digest(username.encode(), data['username'].encode()))
+    return (
+        data['version'] == 1
+        and data['algorithm'] == 'pbkdf2-sha256-600000'
+        and hmac.compare_digest(actual, expected)
+        and hmac.compare_digest(username.encode(), data['username'].encode())
+    )
 
 
 def rate_limited(address):
@@ -97,8 +121,13 @@ def _login(username, password, address):
         return 'invalid', None
     now = time.monotonic()
     token = secrets.token_urlsafe(32)
-    entry = {'created': now, 'seen': now, 'csrf': secrets.token_urlsafe(32), 'username': username,
-             'credential_revision': revision}
+    entry = {
+        'created': now,
+        'seen': now,
+        'csrf': secrets.token_urlsafe(32),
+        'username': username,
+        'credential_revision': revision,
+    }
     with LOCK:
         ATTEMPTS.pop(address, None)
         _prune(now)
@@ -116,8 +145,10 @@ def _prune(now):
 
 def session(cookie, touch=True):
     from http.cookies import SimpleCookie, CookieError
+
     try:
-        parsed = SimpleCookie(); parsed.load(cookie or '')
+        parsed = SimpleCookie()
+        parsed.load(cookie or '')
         token = parsed[cookie_name()].value
         if len(token) > 128:
             return None, None
@@ -193,6 +224,7 @@ def change_password(username, current_password, new_password, address):
 if __name__ == '__main__':
     import argparse
     import getpass
+
     parser = argparse.ArgumentParser(description='Create/reset local Hue2Lox administrator')
     parser.add_argument('file')
     parser.add_argument('--username', default='admin')
