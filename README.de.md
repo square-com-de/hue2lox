@@ -6,9 +6,9 @@
 <p align="center">Philips-Hue-Lampen und Szenen mit fertigen HTTP-Befehlen und XML-Vorlagen in Loxone einbinden.</p>
 <p align="center"><a href="README.md">English</a> · Deutsch · <a href="#schnellstart">Schnellstart</a> · <a href="docs/MANUAL.de.md">Handbuch</a></p>
 
-![Hue2Lox-1.0.2-Übersicht vor der Bridge-Kopplung](docs/images/hue2lox-1.0.2.png)
+![Hue2Lox-1.0.4-Übersicht vor der Bridge-Kopplung](docs/images/hue2lox-1.0.4.png)
 
-*Tatsächliche Oberfläche des veröffentlichten 1.0.2, mit leerer Registry vor der Kopplung. [Bildherkunft und Prüfumfang](docs/README-STRUCTURE.md#hue2lox-reference).*
+*Tatsächliche Oberfläche von 1.0.4, mit leerer Registry vor der Kopplung. [Bildherkunft und Prüfumfang](docs/README-STRUCTURE.md#hue2lox-reference).*
 
 ## Funktionen
 
@@ -26,7 +26,7 @@ Für eine **Neuinstallation** auf einem Linux-Server oder einer VM mit bereits i
 ```sh
 mkdir hue2lox &&
 cd hue2lox &&
-curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.3/docker/compose.quickstart.yaml &&
+curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.4/docker/compose.quickstart.yaml &&
 docker compose up -d --wait &&
 docker compose ps
 ```
@@ -37,7 +37,7 @@ docker compose ps
 
 **Dieser Start verwendet HTTP ohne TLS.** Nur im vertrauenswürdigen LAN verwenden. HTTPS muss ausdrücklich eingerichtet werden: [Traefik/Reverse Proxy oder direkte Zertifikate](docs/CONTAINER-SETUP.de.md#http-oder-https). Bei eigenem Hostnamen/Proxy `HUE_PUBLIC_URL` in der Containerumgebung setzen. Die Variable aktiviert selbst kein TLS. Port 8443/18443 allein bedeutet kein HTTPS.
 
-Dieser Schnellstart bindet das aktuell veröffentlichte **1.0.3**, keinen unveröffentlichten Kandidaten und kein `latest`. [Release und Prüfsummen](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.3) · [Runtime-Prüfumfang](docs/RUNTIME-SUPPORT.de.md).
+Dieser Schnellstart bindet das aktuell veröffentlichte **1.0.4**, keinen unveröffentlichten Kandidaten und kein `latest`. [Release und Prüfsummen](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.4) · [Runtime-Prüfumfang](docs/RUNTIME-SUPPORT.de.md).
 
 ## Erste Nutzung
 
@@ -58,7 +58,10 @@ Szenen-AUS betrifft die gesamte zugeordnete Gruppe. Hue2Lox meldet **keine gemes
 
 **Bereits installiert?** [Backup, Update und Rollback](docs/UPDATE-DOCKER.de.md) oder [native Wartung](docs/INSTALL-NATIVE.md) verwenden. Vollständiges Datenvolume und Konfiguration sichern; Pull/Neustart allein ersetzt keinen Container. Ein eigenes LoxBerry-Plugin ist noch nicht verfügbar.
 
+
 ## Dokumentation und Hilfe
+
+[Alle Anleitungen und historischen Berichte](docs/INDEX.md).
 
 [Handbuch und Fehlerbehebung](docs/MANUAL.de.md) · [Loxone-Anleitung](docs/TUTORIAL.de.md) · [Zertifikate und Wiederherstellung](docs/MAINTENANCE.de.md) · [Changelog](CHANGELOG.md) · [Lessons Learned](docs/LESSONS-LEARNED.de.md).
 

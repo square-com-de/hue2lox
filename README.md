@@ -6,9 +6,9 @@
 <p align="center">Connect Philips Hue lights and scenes to Loxone with ready-to-use HTTP commands and XML templates.</p>
 <p align="center">English · <a href="README.de.md">Deutsch</a> · <a href="#quick-start">Quick start</a> · <a href="docs/MANUAL.md">Manual</a></p>
 
-![Hue2Lox 1.0.2 overview before pairing a bridge](docs/images/hue2lox-1.0.2.png)
+![Hue2Lox 1.0.4 overview before pairing a bridge](docs/images/hue2lox-1.0.4.png)
 
-*Actual published 1.0.2 interface, shown in German with an empty registry before pairing. [Screenshot provenance and validation scope](docs/README-STRUCTURE.md#hue2lox-reference).*
+*Actual 1.0.4 interface, shown in German with an empty registry before pairing. [Screenshot provenance and validation scope](docs/README-STRUCTURE.md#hue2lox-reference).*
 
 ## Features
 
@@ -26,7 +26,7 @@ For a **new installation** on a Linux server or VM with Docker Engine, Docker Co
 ```sh
 mkdir hue2lox &&
 cd hue2lox &&
-curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.3/docker/compose.quickstart.yaml &&
+curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.4/docker/compose.quickstart.yaml &&
 docker compose up -d --wait &&
 docker compose ps
 ```
@@ -37,7 +37,7 @@ docker compose ps
 
 **This starts HTTP, without TLS.** Use it only on a trusted LAN. HTTPS requires explicit setup: [Traefik/reverse proxy or direct certificates](docs/CONTAINER-SETUP.md#http-or-https). For a custom hostname/proxy, configure `HUE_PUBLIC_URL` in the container environment. It does not enable TLS by itself. Port 8443/18443 alone does not mean HTTPS.
 
-This quick start pins the currently published **1.0.3**, not an unpublished candidate or `latest`. [Release and checksums](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.3) · [Runtime scope](docs/RUNTIME-SUPPORT.md).
+This quick start pins the currently published **1.0.4**, not an unpublished candidate or `latest`. [Release and checksums](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.4) · [Runtime scope](docs/RUNTIME-SUPPORT.md).
 
 ## First use
 
@@ -58,7 +58,10 @@ Scene OFF affects the entire assigned group. Hue2Lox does **not** feed measured 
 
 **Already installed?** Use [backup, update and rollback](docs/UPDATE-DOCKER.md) or [native maintenance](docs/INSTALL-NATIVE.en.md). Back up the full data volume and configuration; pulling/restarting alone does not replace a container. No dedicated LoxBerry plugin is available.
 
+
 ## Documentation and help
+
+[All documentation and historical records](docs/INDEX.md).
 
 [Manual and troubleshooting](docs/MANUAL.md) · [Loxone tutorial](docs/TUTORIAL.md) · [Certificates and recovery](docs/MAINTENANCE.md) · [Changelog](CHANGELOG.md) · [Lessons learned](docs/LESSONS-LEARNED.md).
 
