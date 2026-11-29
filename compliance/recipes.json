@@ -990,8 +990,8 @@
   },
   {
     "origin": "musl",
-    "commit": "f5640d3a10f664c9119720c60515265d3d6f6d01",
-    "url": "https://raw.githubusercontent.com/alpinelinux/aports/f5640d3a10f664c9119720c60515265d3d6f6d01/main/musl/APKBUILD",
+    "commit": "8f79d39391b46d6dbf1800fb68b8212a21d5ee2e",
+    "url": "https://raw.githubusercontent.com/alpinelinux/aports/8f79d39391b46d6dbf1800fb68b8212a21d5ee2e/main/musl/APKBUILD",
     "status": "downloaded",
     "recipe_files": [
       {
@@ -1001,8 +1001,13 @@
       },
       {
         "name": "APKBUILD",
-        "git_blob": "dd843d37816a760badde8280e4d338c132159db6",
-        "sha256": "db4e568cdf2b256815fdfdb55704cd2efdffdc0e8ecd0cb935fdc3e89e2140f4"
+        "git_blob": "b729315a72d9060cc69ba9bddec53c0691c05158",
+        "sha256": "22c5adb3f3b68ab84e5ff7d20df68447063d1ecb5c7b39afd5a04a1dfd444a35"
+      },
+      {
+        "name": "CVE-2026-107891.patch",
+        "git_blob": "2abae19db458c2b3e9b45281a6f4867347c7c26f",
+        "sha256": "0cf0090ab433e8f9ed08ae03a0c93aff557c1d3e347260f62a61a10281f5333b"
       },
       {
         "name": "CVE-2026-40200.patch",

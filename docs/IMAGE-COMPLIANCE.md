@@ -29,7 +29,11 @@ checksum. This preparation workflow does **not** log into or push to a registry;
 
 The base digest is pinned in both Dockerfiles and recorded in
 `compliance/base-image.json`. A base or runtime-dependency change requires updated
-source locks and mappings. The builder refuses missing APKBUILD inputs, checksum
+source locks and mappings. Security package upgrades applied on top of the pinned
+base (currently `musl`/`musl-utils` 1.2.6-r3 for CVE-2026-107891) are pinned to exact
+versions in both Dockerfiles and recorded in the platform inventories, recipes and
+source locks like any other runtime component; remove them once the official base
+image ships the fix. The builder refuses missing APKBUILD inputs, checksum
 mismatches and inventories that differ from the recorded runtime components.
 
 See [CONTAINER-SOURCES.md](CONTAINER-SOURCES.md) for bundle contents, regeneration
