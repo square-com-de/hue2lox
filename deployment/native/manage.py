@@ -48,6 +48,7 @@ REQUIRED = {
     'src/bridge_admin.py',
     'src/color.py',
     'src/config.py',
+    'src/control_api.py',
     'src/dashboard.py',
     'src/discovery.py',
     'src/hue_client.py',

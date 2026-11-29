@@ -99,13 +99,13 @@ class ColorEndpointTests(unittest.TestCase):
 
     def test_color_gate_is_independent_of_on_off_gate(self):
         os.environ['HUE_WRITES_ENABLED'] = '1'
-        with patch.dict(os.environ, {'HUE_COLOR_ENABLED': '0'}), patch('app.write_state') as write:
+        with patch.dict(os.environ, {'HUE_COLOR_ENABLED': '0'}), patch('control_api.write_state') as write:
             self.assertEqual(self.request('{"rgb":{"r":255,"g":0,"b":0}}', self.token)[0], 403)
             self.assertEqual(self.request('{"loxone_rgb":100}', self.token)[0], 403)
             write.assert_not_called()
         with (
             patch.dict(os.environ, {'HUE_COLOR_ENABLED': '1'}),
-            patch('app.write_state', return_value={'status': 'accepted'}) as write,
+            patch('control_api.write_state', return_value={'status': 'accepted'}) as write,
         ):
             self.assertEqual(self.request('{"rgb":{"r":255,"g":0,"b":0}}', self.token)[0], 200)
             write.assert_called_once()
