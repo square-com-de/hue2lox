@@ -4,6 +4,7 @@
 Never downloads source, installs OS packages, initializes private state or calls
 Hue/Loxone. Lifecycle mutations remain in deployment/native/manage.py.
 """
+
 import argparse
 import contextlib
 import hashlib
@@ -35,7 +36,9 @@ def manager(root=ROOT):
 
 
 def git(root, *args):
-    return subprocess.check_output(['git', '-c', 'safe.directory=' + str(root), *args], cwd=root, text=True, stderr=subprocess.PIPE).strip()
+    return subprocess.check_output(
+        ['git', '-c', 'safe.directory=' + str(root), *args], cwd=root, text=True, stderr=subprocess.PIPE
+    ).strip()
 
 
 def build_source(output, root=ROOT):
@@ -79,7 +82,14 @@ def main():
         elif args.action == 'inspect':
             with tempfile.TemporaryDirectory(prefix='hue2lox-inspect-') as temporary:
                 manifest = manager().verify_package(args.package, args.sha256, Path(temporary) / 'runtime')
-            print('Verified native package: ' + manifest['version'] + '\nCommit: ' + manifest['commit'] + '\nDirty: ' + str(manifest['dirty']))
+            print(
+                'Verified native package: '
+                + manifest['version']
+                + '\nCommit: '
+                + manifest['commit']
+                + '\nDirty: '
+                + str(manifest['dirty'])
+            )
         else:
             native = manager()
             native.platform_check()

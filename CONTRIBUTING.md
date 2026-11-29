@@ -8,6 +8,14 @@ Clone `https://github.com/square-com-de/hue2lox.git` into a separate development
 
 CI and the container use Python 3.15. Native experimental targets use OS Python >=3.11. Separate offline systemd jobs cover Debian 12/13 and Ubuntu 24.04/26.04 amd64; DietPi recognition has fixtures and still needs real VM acceptance. For local development use a compatible Python version, Node.js 22 (JavaScript syntax and helper tests), OpenSSL and, for container testing, Linux with Docker Engine and Compose v2. The application uses the Python standard library; there is no pip dependency installation.
 
+`check-quality.py` also enforces formatting: Python with [Ruff](https://docs.astral.sh/ruff/) (`ruff.toml`) and the hand-written browser scripts in `web/` with [Prettier](https://prettier.io/) (`.prettierrc.json`, generated files listed in `.prettierignore`). Both versions are pinned in the script. Install Ruff once and fix formatting before committing:
+
+```sh
+python3 -m pip install ruff==0.17.6
+python3 -m ruff format . && python3 -m ruff check --fix .
+npx --yes prettier@3.10.1 --write 'web/*.js'
+```
+
 ```sh
 python3 scripts/check-quality.py
 python3 -m unittest discover -s tests -t . -p 'test_*.py'

@@ -4,6 +4,7 @@ Existing files are never overwritten, so upgrading the image keeps credentials,
 the control token and the bridge registry. The app serves plain HTTP unless
 TLS_CERT and TLS_KEY are set; TLS is otherwise the job of a reverse proxy.
 """
+
 import json
 import os
 from pathlib import Path
@@ -47,8 +48,10 @@ def ensure_state():
 
 def require_writable_state():
     if not os.access(STATE, os.W_OK):
-        sys.exit('Hue2Lox: %s is not writable by UID %d. Use a named volume, or for a host folder run '
-                 '"chown %d:%d <folder>" before starting.' % (STATE, os.getuid(), os.getuid(), os.getgid()))
+        sys.exit(
+            'Hue2Lox: %s is not writable by UID %d. Use a named volume, or for a host folder run '
+            '"chown %d:%d <folder>" before starting.' % (STATE, os.getuid(), os.getuid(), os.getgid())
+        )
 
 
 if __name__ == '__main__':

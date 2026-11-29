@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Explicit, offline correction of installer-generated control flags; never restarts services."""
+
 import argparse
 import os
 from pathlib import Path
@@ -77,7 +78,9 @@ if __name__ == '__main__':
     parser.add_argument('--settings', type=Path, required=True)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--check', action='store_true')
-    action.add_argument('--enable-supported-control', action='store_true', help='Explicit operator opt-in; changes all three flags to 1')
+    action.add_argument(
+        '--enable-supported-control', action='store_true', help='Explicit operator opt-in; changes all three flags to 1'
+    )
     args = parser.parse_args()
     try:
         if args.check:
@@ -89,6 +92,8 @@ if __name__ == '__main__':
         if backup:
             print('Private settings backup: ' + str(backup))
         if not args.check:
-            print('Only settings changed. Recreate the Docker container or restart the native service to apply; no Hue request was sent.')
+            print(
+                'Only settings changed. Recreate the Docker container or restart the native service to apply; no Hue request was sent.'
+            )
     except (OSError, UnicodeError, ValueError) as error:
         parser.exit(1, 'Control correction stopped: ' + str(error) + '\n')

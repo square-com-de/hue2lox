@@ -1,4 +1,5 @@
 """Native package boundaries and lifecycle; only temporary paths and fake services."""
+
 import argparse
 import hashlib
 import importlib.util
@@ -18,6 +19,7 @@ SPEC = importlib.util.spec_from_file_location('native_manage', ROOT / 'deploymen
 native = importlib.util.module_from_spec(SPEC)
 # dataclasses consult the module registry when resolving annotations.
 import sys
+
 sys.modules[SPEC.name] = native
 SPEC.loader.exec_module(native)
 
@@ -35,9 +37,13 @@ def runtime_files():
 
 def package(path, *, version='1.2.3', commit='a' * 40, change=None, extra=()):
     files = runtime_files()
-    manifest = {'schema_version': 1, 'version': version, 'commit': commit,
-                'dirty': False,
-                'files': {key: hashlib.sha256(value).hexdigest() for key, value in files.items()}}
+    manifest = {
+        'schema_version': 1,
+        'version': version,
+        'commit': commit,
+        'dirty': False,
+        'files': {key: hashlib.sha256(value).hexdigest() for key, value in files.items()},
+    }
     if change:
         change(files, manifest)
     files['manifest.json'] = json.dumps(manifest).encode()
@@ -96,6 +102,7 @@ class NativePackageTests(unittest.TestCase):
         def remove_required(files, manifest):
             files.pop('src/app.py')
             manifest['files'].pop('src/app.py')
+
         digest = package(self.archive, change=remove_required)
         with self.assertRaises((ValueError, RuntimeError)):
             self.verify(digest)
@@ -106,6 +113,7 @@ class NativePackageTests(unittest.TestCase):
         # Intentionally truncated: the size guard must reject this header before
         # reading payload. Python 3.15's TAR writer refuses a missing fileobj.
         import gzip
+
         with gzip.open(self.archive, 'wb') as archive:
             archive.write(info.tobuf())
             archive.write(b'\0' * 1024)
@@ -119,7 +127,12 @@ class NativePackageTests(unittest.TestCase):
             native.strict_json('{"version":"1.2.3","version":"2.0.0"}')
 
     def test_invalid_identity_rejected(self):
-        for field, value in (('version', '../../escape'), ('commit', 'main'), ('schema_version', 999), ('schema_version', True)):
+        for field, value in (
+            ('version', '../../escape'),
+            ('commit', 'main'),
+            ('schema_version', 999),
+            ('schema_version', True),
+        ):
             with self.subTest(field=field):
                 digest = package(self.archive, change=lambda files, manifest: manifest.__setitem__(field, value))
                 with self.assertRaises((ValueError, RuntimeError)):
@@ -158,13 +171,15 @@ class NativeLifecycleTests(unittest.TestCase):
         from contextlib import ExitStack
         import os
         import subprocess
+
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
         self.layout = native.Layout(self.root / 'target')
         self.archive = self.root / 'native.tar.gz'
-        self.args = argparse.Namespace(package=self.archive, sha256=package(self.archive),
-                                       host='127.0.0.1', port=18443, purge_data=False)
+        self.args = argparse.Namespace(
+            package=self.archive, sha256=package(self.archive), host='127.0.0.1', port=18443, purge_data=False
+        )
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.stack.enter_context(patch.object(native, 'print', create=True))
@@ -175,23 +190,39 @@ class NativeLifecycleTests(unittest.TestCase):
         self.systemctl = self.stack.enter_context(patch.object(native, 'run_systemctl'))
         self.health = self.stack.enter_context(patch.object(native, 'health'))
         self.stack.enter_context(patch.object(native, 'reset_failure'))
+
         # Real credential/certificate preparation, but no account changes or chown.
         def initialize(layout, runtime, host, uid, gid):
-            subprocess.run([sys.executable, str(runtime / 'scripts/prepare-state.py'),
-                            '--state-directory', str(layout.state),
-                            '--certificate-directory', str(layout.config / 'certs'),
-                            '--secret-directory', str(layout.config / 'secrets'),
-                            '--host', host], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(runtime / 'scripts/prepare-state.py'),
+                    '--state-directory',
+                    str(layout.state),
+                    '--certificate-directory',
+                    str(layout.config / 'certs'),
+                    '--secret-directory',
+                    str(layout.config / 'secrets'),
+                    '--host',
+                    host,
+                ],
+                check=True,
+                capture_output=True,
+            )
             native.private_permissions(layout, uid, gid)
+
         self.stack.enter_context(patch.object(native, 'initialize_private', side_effect=initialize))
 
     def install(self):
         native.install(self.args, self.layout)
 
     def protected_snapshot(self):
-        return {str(path.relative_to(self.layout.root)): (path.read_bytes(), path.stat().st_mode & 0o777)
-                for base in (self.layout.config, self.layout.state)
-                for path in base.rglob('*') if path.is_file()}
+        return {
+            str(path.relative_to(self.layout.root)): (path.read_bytes(), path.stat().st_mode & 0o777)
+            for base in (self.layout.config, self.layout.state)
+            for path in base.rglob('*')
+            if path.is_file()
+        }
 
     def changed_user_state(self):
         config = self.layout.config / 'settings.env'
@@ -210,6 +241,7 @@ class NativeLifecycleTests(unittest.TestCase):
         self.install()
         values = native.settings(self.layout)
         from tests.control_defaults import assert_ready
+
         with patch.object(native.socket, 'socket', REAL_SOCKET):
             assert_ready(self, values)
         for key in ('HUE_WRITES_ENABLED', 'HUE_COLOR_ENABLED', 'HUE_WHITE_ENABLED'):
@@ -258,8 +290,9 @@ class NativeLifecycleTests(unittest.TestCase):
         backups = list(self.layout.backups.iterdir())
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].stat().st_mode & 0o777, 0o700)
-        self.assertEqual((backups[0] / 'state/admin_auth.json').read_bytes(),
-                         (self.layout.state / 'admin_auth.json').read_bytes())
+        self.assertEqual(
+            (backups[0] / 'state/admin_auth.json').read_bytes(), (self.layout.state / 'admin_auth.json').read_bytes()
+        )
         self.assertEqual(json.loads((backups[0] / 'previous.json').read_text())['active'], str(previous))
 
     def test_failed_health_restores_code_and_matching_private_snapshot(self):
@@ -268,10 +301,12 @@ class NativeLifecycleTests(unittest.TestCase):
         before = self.protected_snapshot()
         previous = self.layout.current.resolve()
         self.next_package()
+
         def fail_candidate_then_verify_old(layout):
             if layout.current.resolve() != previous:
                 (layout.state / 'admin_auth.json').write_text('candidate mutated state')
                 raise ValueError('simulated HTTPS failure')
+
         self.health.side_effect = fail_candidate_then_verify_old
         with self.assertRaisesRegex(ValueError, 'previous application and private state restored'):
             native.update(self.args, self.layout)
@@ -330,10 +365,12 @@ class NativeLifecycleTests(unittest.TestCase):
         self.changed_user_state()
         before = self.protected_snapshot()
         native.uninstall(self.args, self.layout)
-        with self.assertRaises(ValueError): self.install()
+        with self.assertRaises(ValueError):
+            self.install()
         self.args.keep_data = True
         self.next_package()
-        with self.assertRaisesRegex(ValueError, 'identity'): self.install()
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            self.install()
         self.assertFalse(self.layout.app.exists())
         self.args.sha256 = package(self.archive)
         self.install()
@@ -348,15 +385,23 @@ class NativeLifecycleTests(unittest.TestCase):
         link.symlink_to(self.root / 'outside')
         before = self.protected_snapshot()
         self.systemctl.reset_mock()
-        with self.assertRaises(ValueError): native.uninstall(self.args, self.layout)
+        with self.assertRaises(ValueError):
+            native.uninstall(self.args, self.layout)
         self.systemctl.assert_not_called()
         self.assertTrue(self.layout.unit.is_file())
         self.assertEqual(before, self.protected_snapshot())
 
     def test_interrupted_uninstall_can_resume_after_unit_removal(self):
         self.install()
-        with patch.object(native, 'run_systemctl', side_effect=lambda *args: (_ for _ in ()).throw(OSError('interrupted reload')) if args == ('daemon-reload',) else None):
-            with self.assertRaises(OSError): native.uninstall(self.args, self.layout)
+        with patch.object(
+            native,
+            'run_systemctl',
+            side_effect=lambda *args: (
+                (_ for _ in ()).throw(OSError('interrupted reload')) if args == ('daemon-reload',) else None
+            ),
+        ):
+            with self.assertRaises(OSError):
+                native.uninstall(self.args, self.layout)
         self.assertFalse(self.layout.unit.exists())
         native.uninstall(self.args, self.layout)
         self.assertFalse(self.layout.app.exists())
@@ -364,7 +409,8 @@ class NativeLifecycleTests(unittest.TestCase):
 
     def test_failed_initial_install_recovery_enables_autostart(self):
         self.health.side_effect = ValueError('startup failed')
-        with self.assertRaises(ValueError): self.install()
+        with self.assertRaises(ValueError):
+            self.install()
         self.health.side_effect = None
         self.systemctl.reset_mock()
         self.next_package()
@@ -380,13 +426,16 @@ class NativeLifecycleTests(unittest.TestCase):
         native.update(self.args, self.layout)
         saved = next(self.layout.backups.iterdir())
         import shutil
+
         shutil.rmtree(old)
         (self.layout.state / 'registry.json').write_text('{"schema_version":1,"bridges":[],"later":"change"}')
         self.args.backup = saved
         native.rollback(self.args, self.layout)
         for name, value in before.items():
             self.assertEqual(self.protected_snapshot()[name], value)
-        self.assertEqual((self.layout.current.resolve() / 'src/app.py').read_bytes(), (ROOT / 'src/app.py').read_bytes())
+        self.assertEqual(
+            (self.layout.current.resolve() / 'src/app.py').read_bytes(), (ROOT / 'src/app.py').read_bytes()
+        )
         self.assertEqual(len(list(self.layout.backups.iterdir())), 2)
 
     def test_corrupt_manual_rollback_rejected_before_service_stop(self):
@@ -396,7 +445,8 @@ class NativeLifecycleTests(unittest.TestCase):
         self.args.backup = next(self.layout.backups.iterdir())
         (self.args.backup / 'state/admin_auth.json').write_text('corrupted')
         self.systemctl.reset_mock()
-        with self.assertRaisesRegex(ValueError, 'checksum'): native.rollback(self.args, self.layout)
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            native.rollback(self.args, self.layout)
         self.systemctl.assert_not_called()
 
     def test_failed_manual_rollback_recovers_current_installation(self):
@@ -406,9 +456,12 @@ class NativeLifecycleTests(unittest.TestCase):
         self.args.backup = next(self.layout.backups.iterdir())
         before = self.protected_snapshot()
         calls = []
+
         def fail_once(layout):
             calls.append(True)
-            if len(calls) == 1: raise ValueError('restored application failed')
+            if len(calls) == 1:
+                raise ValueError('restored application failed')
+
         self.health.side_effect = fail_once
         with self.assertRaisesRegex(ValueError, 'original installation restored'):
             native.rollback(self.args, self.layout)
@@ -416,6 +469,7 @@ class NativeLifecycleTests(unittest.TestCase):
 
     def test_reinstall_with_umask_077_keeps_code_accessible_and_private_state_protected(self):
         import os
+
         self.install()
         before = self.protected_snapshot()
         native.uninstall(self.args, self.layout)
@@ -441,7 +495,8 @@ class NativeLifecycleTests(unittest.TestCase):
         before = self.protected_snapshot()
         self.args.keep_data = True
         with patch.object(native, 'install_unit', side_effect=OSError('write failure')):
-            with self.assertRaises(OSError): self.install()
+            with self.assertRaises(OSError):
+                self.install()
         self.assertEqual(before, self.protected_snapshot())
         self.assertFalse(self.layout.app.exists())
         self.install()
@@ -455,12 +510,14 @@ class NativeLifecycleTests(unittest.TestCase):
         before = self.protected_snapshot()
         remove = native.shutil.rmtree
         failed = []
+
         def fail_once(path, *args, **kwargs):
             result = remove(path, *args, **kwargs)
             if Path(path) == self.layout.state and not failed:
                 failed.append(True)
                 raise OSError('interrupted after state removal')
             return result
+
         with patch.object(native.shutil, 'rmtree', side_effect=fail_once):
             with self.assertRaisesRegex(ValueError, 'original installation restored'):
                 native.rollback(self.args, self.layout)
@@ -470,32 +527,48 @@ class NativeLifecycleTests(unittest.TestCase):
 class SystemdFailureResetTests(unittest.TestCase):
     def test_unloaded_or_healthy_unit_needs_no_reset(self):
         import subprocess
+
         for code in (1, 3, 4):
-            with self.subTest(code=code), patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], code)), patch.object(native, 'run_systemctl') as systemctl:
+            with (
+                self.subTest(code=code),
+                patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], code)),
+                patch.object(native, 'run_systemctl') as systemctl,
+            ):
                 native.reset_failure()
                 systemctl.assert_not_called()
 
     def test_failed_unit_is_reset_before_start(self):
         import subprocess
-        with patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)), patch.object(native, 'run_systemctl') as systemctl:
+
+        with (
+            patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)),
+            patch.object(native, 'run_systemctl') as systemctl,
+        ):
             native.reset_failure()
             systemctl.assert_called_once_with('reset-failed', native.SERVICE)
 
     def test_systemctl_query_error_is_not_silenced(self):
         import subprocess
+
         with patch.object(native.subprocess, 'run', return_value=subprocess.CompletedProcess([], 2)):
-            with self.assertRaises(subprocess.CalledProcessError): native.reset_failure()
+            with self.assertRaises(subprocess.CalledProcessError):
+                native.reset_failure()
 
 
 class NativeTargetTests(unittest.TestCase):
     def test_explicit_linux_test_targets(self):
         for distro, version, options, label in [
-            ('debian', '12', {}, 'Debian 12'), ('debian', '13', {}, 'Debian 13'),
-            ('ubuntu', '24.04', {}, 'Ubuntu 24.04'), ('ubuntu', '26.04', {}, 'Ubuntu 26.04'),
+            ('debian', '12', {}, 'Debian 12'),
+            ('debian', '13', {}, 'Debian 13'),
+            ('ubuntu', '24.04', {}, 'Ubuntu 24.04'),
+            ('ubuntu', '26.04', {}, 'Ubuntu 26.04'),
             ('debian', '13', {'dietpi': True}, 'DietPi'),
-            ('dietpi', '10.7', {'debian_version': '12.12'}, 'DietPi')]:
+            ('dietpi', '10.7', {'debian_version': '12.12'}, 'DietPi'),
+        ]:
             with self.subTest(distro=distro, version=version):
-                self.assertIn(label, native.native_os_target({'ID': distro, 'VERSION_ID': version}, 'x86_64', 64, **options))
+                self.assertIn(
+                    label, native.native_os_target({'ID': distro, 'VERSION_ID': version}, 'x86_64', 64, **options)
+                )
 
     def test_unknown_old_and_non_amd64_systems_are_not_silently_allowed(self):
         for release, machine, bits, options in [
@@ -506,6 +579,8 @@ class NativeTargetTests(unittest.TestCase):
             ({'ID': 'dietpi', 'VERSION_ID': '10'}, 'x86_64', 64, {}),
             ({'ID': 'debian', 'VERSION_ID': '13'}, 'aarch64', 64, {}),
             ({'ID': 'debian', 'VERSION_ID': '13'}, 'x86_64', 32, {}),
-            ({'ID': 'debian', 'VERSION_ID': '13'}, 'x86_64', 64, {'raspberry': True})]:
+            ({'ID': 'debian', 'VERSION_ID': '13'}, 'x86_64', 64, {'raspberry': True}),
+        ]:
             with self.subTest(release=release, machine=machine, bits=bits):
-                with self.assertRaises(ValueError): native.native_os_target(release, machine, bits, **options)
+                with self.assertRaises(ValueError):
+                    native.native_os_target(release, machine, bits, **options)

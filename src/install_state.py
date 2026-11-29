@@ -1,4 +1,5 @@
 """Fresh private state for deployment adapters; no Docker, systemd or network calls."""
+
 import ipaddress
 import json
 import os
@@ -40,8 +41,10 @@ def initialize(state_directory, certificate_directory, secret_directory, host, u
         for path in targets:
             path.mkdir(mode=0o700)
             created.append(path)
-        for name, document in [('registry.json', {'schema_version': 1, 'bridges': []}),
-                               ('admin_auth.json', create_credentials('admin', 'admin'))]:
+        for name, document in [
+            ('registry.json', {'schema_version': 1, 'bridges': []}),
+            ('admin_auth.json', create_credentials('admin', 'admin')),
+        ]:
             path = state / name
             path.write_text(json.dumps(document))
             path.chmod(0o600)
@@ -53,11 +56,32 @@ def initialize(state_directory, certificate_directory, secret_directory, host, u
             with tempfile.TemporaryDirectory(prefix='.certificate-', dir=certs) as directory:
                 tmp = Path(directory)
                 san = ','.join(dict.fromkeys([f'IP:{host}', 'IP:127.0.0.1', 'DNS:localhost']))
-                subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-sha256', '-nodes',
-                                '-days', '365', '-keyout', str(tmp / 'server.key'),
-                                '-out', str(tmp / 'server.crt'), '-subj', '/CN=hue2lox.local',
-                                '-addext', 'subjectAltName=' + san, '-addext', 'extendedKeyUsage=serverAuth'],
-                               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(
+                    [
+                        'openssl',
+                        'req',
+                        '-x509',
+                        '-newkey',
+                        'rsa:2048',
+                        '-sha256',
+                        '-nodes',
+                        '-days',
+                        '365',
+                        '-keyout',
+                        str(tmp / 'server.key'),
+                        '-out',
+                        str(tmp / 'server.crt'),
+                        '-subj',
+                        '/CN=hue2lox.local',
+                        '-addext',
+                        'subjectAltName=' + san,
+                        '-addext',
+                        'extendedKeyUsage=serverAuth',
+                    ],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
                 (tmp / 'server.key').chmod(0o600)
                 (tmp / 'server.key').replace(certs / 'server.key')
                 (tmp / 'server.crt').replace(certs / 'server.crt')

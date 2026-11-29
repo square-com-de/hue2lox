@@ -1,4 +1,5 @@
 """Compact terminal progress for installer commands; never record command arguments."""
+
 import collections
 import os
 import re
@@ -36,6 +37,7 @@ def run(command, label):
     last_data = time.monotonic()
     process = None
     print(label + ' …', flush=True)
+
     def clear_animation():
         nonlocal drawn
         if drawn:
@@ -43,6 +45,7 @@ def run(command, label):
             drawn = False
 
     with os.fdopen(fd, 'w', encoding='utf-8') as log:
+
         def record(raw, partial=False):
             nonlocal prompt_mode, private_block
             decoded = raw.decode('utf-8', errors='replace')
@@ -51,10 +54,13 @@ def run(command, label):
             line = '[sensitive output omitted]' if private_block else clean(decoded)
             if 'END ' in decoded and 'PRIVATE' in decoded:
                 private_block = False
-            log.write(line + '\n'); log.flush()
+            log.write(line + '\n')
+            log.flush()
             tail.append(line)
             # Package tools may ask about existing configuration files.
-            if partial or re.search(r'\?|\[.*(?:default|standard).*\]|configuration file|konfigurationsdatei', line, re.I):
+            if partial or re.search(
+                r'\?|\[.*(?:default|standard).*\]|configuration file|konfigurationsdatei', line, re.I
+            ):
                 if not prompt_mode:
                     clear_animation()
                     print('\n'.join(tail), flush=True)
@@ -88,19 +94,25 @@ def run(command, label):
                     buffer = b''
                 if animated and not prompt_mode:
                     clear_animation()
-                    print('       .----.\n      ( o  o )\n' + frames[index % len(frames)] + '\n  ' + label + ' …', flush=True)
+                    print(
+                        '       .----.\n      ( o  o )\n' + frames[index % len(frames)] + '\n  ' + label + ' …',
+                        flush=True,
+                    )
                     drawn = True
                     index += 1
-            if buffer: record(buffer)
+            if buffer:
+                record(buffer)
             code = process.wait()
             selector.close()
             process.stdout.close()
         except KeyboardInterrupt:
             if process is not None:
                 process.terminate()
-                try: process.wait(timeout=10)
+                try:
+                    process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
-                    process.kill(); process.wait()
+                    process.kill()
+                    process.wait()
             code = 130
         except OSError as error:
             record(str(error).encode())
@@ -109,7 +121,8 @@ def run(command, label):
             clear_animation()
     if code:
         print(('Failed: ' if en else 'Fehlgeschlagen: ') + label)
-        if not prompt_mode: print('\n'.join(tail))
+        if not prompt_mode:
+            print('\n'.join(tail))
     else:
         print('✓ ' + label)
     print(('Log: ' if en else 'Protokoll: ') + filename, flush=True)

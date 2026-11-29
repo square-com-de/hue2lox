@@ -1,4 +1,5 @@
 """Prepare NEW private state only; never start a service or access hardware."""
+
 import argparse
 from pathlib import Path
 import sys
@@ -18,8 +19,9 @@ if __name__ == '__main__':
     parser.add_argument('--gid', type=int)
     args = parser.parse_args()
     try:
-        initialize(args.state_directory, args.certificate_directory, args.secret_directory,
-                   args.host, args.uid, args.gid)
+        initialize(
+            args.state_directory, args.certificate_directory, args.secret_directory, args.host, args.uid, args.gid
+        )
     except (ValueError, OSError) as error:
         parser.exit(1, message('Preparation failed: ' + str(error)) + '\n')
     print('Fresh private state prepared. No service started; no bridge requests sent.')

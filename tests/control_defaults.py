@@ -1,4 +1,5 @@
 """Exercise generated install settings against real routing; all Hue writes mocked."""
+
 import http.client
 from http.server import ThreadingHTTPServer
 import json
@@ -21,9 +22,13 @@ def assert_ready(test, values):
         registry.write_bytes((Path(__file__).parent / 'fixtures/registry.json').read_bytes())
         token = Path(directory) / 'token'
         token.write_text('test-only-' + 'x' * 48)
-        settings = dict(values, HUE_REGISTRY_FILE=str(registry), HUE_STATE_DIR=directory,
-                        HUE_CONTROL_TOKEN_FILE=str(token))
-        with patch.dict(os.environ, settings, clear=True), patch('app.write_state', return_value={'status': 'accepted'}) as write:
+        settings = dict(
+            values, HUE_REGISTRY_FILE=str(registry), HUE_STATE_DIR=directory, HUE_CONTROL_TOKEN_FILE=str(token)
+        )
+        with (
+            patch.dict(os.environ, settings, clear=True),
+            patch('app.write_state', return_value={'status': 'accepted'}) as write,
+        ):
             light = loxone_export.lights()[0]
             test.assertTrue(light['writes_enabled'])
             test.assertEqual(light['recommended_mode'], 'lumitech')
@@ -35,6 +40,7 @@ def assert_ready(test, values):
             server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
+
             def request(body, authorized):
                 connection = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=5)
                 headers = {'Content-Type': 'application/json'}
@@ -46,11 +52,17 @@ def assert_ready(test, values):
                 response.read()
                 connection.close()
                 return status
+
             try:
                 test.assertEqual(request({'on': True}, False), 401)
                 write.assert_not_called()
-                for body in ({'on': True}, {'brightness': 30}, {'loxone_rgb': 100},
-                             {'loxone_lumitech': 100}, {'loxone_lumitech': 200302700}):
+                for body in (
+                    {'on': True},
+                    {'brightness': 30},
+                    {'loxone_rgb': 100},
+                    {'loxone_lumitech': 100},
+                    {'loxone_lumitech': 200302700},
+                ):
                     with test.subTest(body=body):
                         test.assertEqual(request(body, True), 200)
                 test.assertEqual(write.call_count, 5)

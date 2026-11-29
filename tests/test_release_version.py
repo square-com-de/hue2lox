@@ -21,7 +21,9 @@ class VersionTests(unittest.TestCase):
                 self.assertEqual(release_version.installed_version(root), 'Hue2Lox ' + value)
             (root / 'build-info.json').write_text(json.dumps(release_version.build_identity('', 'b' * 40)))
             self.assertEqual(release_version.installed_version(root), 'Hue2Lox · Entwicklungsbuild')
-            (root / 'build-info.json').write_text('{"schema_version":1,"version":"1.0.1","kind":"release","revision":null}')
+            (root / 'build-info.json').write_text(
+                '{"schema_version":1,"version":"1.0.1","kind":"release","revision":null}'
+            )
             self.assertIsNone(release_version.installed_version(root))
 
     def test_release_metadata_requires_revision_and_safe_values(self):
@@ -32,7 +34,12 @@ class VersionTests(unittest.TestCase):
     def test_malformed_container_metadata_is_not_a_release(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for data in ([], None, {'schema_version': True}, {'schema_version': 1, 'kind': 'release', 'version': '1.0.2', 'revision': 'x'}):
+            for data in (
+                [],
+                None,
+                {'schema_version': True},
+                {'schema_version': 1, 'kind': 'release', 'version': '1.0.2', 'revision': 'x'},
+            ):
                 (root / 'build-info.json').write_text(json.dumps(data))
                 self.assertIsNone(release_version.installed_version(root))
 
@@ -41,9 +48,13 @@ class VersionTests(unittest.TestCase):
             root = Path(directory)
             (root / 'install').mkdir()
             (root / 'install/release-image.json').write_text('{"version":"1.0.1"}')
-            (root / 'manifest.json').write_text(json.dumps({'version':'1.2.3-rc.1','commit':'a'*40,'dirty':False}))
+            (root / 'manifest.json').write_text(
+                json.dumps({'version': '1.2.3-rc.1', 'commit': 'a' * 40, 'dirty': False})
+            )
             self.assertEqual(release_version.installed_version(root), 'Hue2Lox 1.2.3-rc.1')
-            (root / 'manifest.json').write_text(json.dumps({'version':'1.2.3-rc.1','commit':'a'*40,'dirty':True}))
+            (root / 'manifest.json').write_text(
+                json.dumps({'version': '1.2.3-rc.1', 'commit': 'a' * 40, 'dirty': True})
+            )
             self.assertEqual(release_version.installed_version(root), 'Hue2Lox · Entwicklungsbuild')
             (root / 'manifest.json').write_text('broken')
             self.assertIsNone(release_version.installed_version(root))

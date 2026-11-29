@@ -3,6 +3,7 @@
 The validate subcommand is offline. prepare and publish require a published
 GitHub release, downloaded artifacts from this run, and explicit job tokens.
 """
+
 import argparse
 import hashlib
 import gzip
@@ -44,26 +45,33 @@ def plan(event, event_name, repository, commit):
         raise ValueError('Expected a full source commit')
     if not isinstance(release.get('id'), int):
         raise ValueError('Missing release identity')
-    return {'tag': tag, 'version': tag[1:], 'prerelease': bool(rc),
-            'commit': commit, 'release_id': release['id'], 'image': IMAGE, 'images': list(IMAGES)}
+    return {
+        'tag': tag,
+        'version': tag[1:],
+        'prerelease': bool(rc),
+        'commit': commit,
+        'release_id': release['id'],
+        'image': IMAGE,
+        'images': list(IMAGES),
+    }
 
 
 def check_installer_version(version, path=None):
-    path = path or Path(__file__).resolve().parents[1]/'install/release-image.json'
+    path = path or Path(__file__).resolve().parents[1] / 'install/release-image.json'
     if json.loads(path.read_text()).get('version') != version:
         raise ValueError('Update install/release-image.json to the release version before tagging')
 
 
-
-STABLE_READINESS = Path(__file__).resolve().parents[1]/'compliance/stable-readiness.json'
+STABLE_READINESS = Path(__file__).resolve().parents[1] / 'compliance/stable-readiness.json'
 STABLE_CHECKS = ('documentation_review', 'published_user_flow', 'update_recovery', 'support_scope')
 
 
 def acceptance_source_digest(commit, cwd=None):
     """Bind approval to all tracked content except the approval record itself."""
     entries = subprocess.check_output(['git', 'ls-tree', '--full-tree', '-rz', commit], cwd=cwd).split(b'\0')
-    content = b'\0'.join(entry for entry in entries if entry and
-                         entry.split(b'\t', 1)[1] != b'compliance/stable-readiness.json')
+    content = b'\0'.join(
+        entry for entry in entries if entry and entry.split(b'\t', 1)[1] != b'compliance/stable-readiness.json'
+    )
     return hashlib.sha256(content).hexdigest()
 
 
@@ -76,19 +84,29 @@ def check_stable_readiness(info, path=None):
         record = json.loads(path.read_text())
     except (OSError, ValueError):
         raise ValueError('Stable blocked: missing/invalid stable-readiness.json') from None
-    if (type(record) is not dict or record.get('schema_version') != 1 or
-            record.get('version') != info['version'] or record.get('approved') is not True):
+    if (
+        type(record) is not dict
+        or record.get('schema_version') != 1
+        or record.get('version') != info['version']
+        or record.get('approved') is not True
+    ):
         raise ValueError('Stable blocked: reviewed version-specific approval is required')
     checks = record.get('checks')
     if type(checks) is not dict:
         raise ValueError('Stable blocked: acceptance evidence is required')
     for name in STABLE_CHECKS:
         check = checks.get(name)
-        if (type(check) is not dict or check.get('passed') is not True or
-                type(check.get('evidence')) is not list or not check['evidence'] or
-                any(type(link) is not str or not link.startswith('https://github.com/'+REPO+'/')
-                    for link in check['evidence'])):
-            raise ValueError('Stable blocked: incomplete '+name)
+        if (
+            type(check) is not dict
+            or check.get('passed') is not True
+            or type(check.get('evidence')) is not list
+            or not check['evidence']
+            or any(
+                type(link) is not str or not link.startswith('https://github.com/' + REPO + '/')
+                for link in check['evidence']
+            )
+        ):
+            raise ValueError('Stable blocked: incomplete ' + name)
     if record.get('source_sha256') != acceptance_source_digest(info['commit']):
         raise ValueError('Stable blocked: source/docs changed since acceptance')
 
@@ -150,36 +168,78 @@ def archive_evidence(destination):
 
 def prepare_source_packages(info, assets):
     """Offline source/native assets from one immutable commit, never workspace state."""
-    if (not re.fullmatch(r'[0-9a-f]{40}', info['commit'])
-            or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?', info['version'])
-            or info['tag'] != 'v' + info['version']):
+    if (
+        not re.fullmatch(r'[0-9a-f]{40}', info['commit'])
+        or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?', info['version'])
+        or info['tag'] != 'v' + info['version']
+    ):
         raise ValueError('Expected matching release version, tag and full commit')
     source = run('git', '-c', 'safe.directory=' + str(Path.cwd().resolve()), 'rev-parse', '--show-toplevel')
     assets = assets.resolve()
     source_name = 'hue2lox-' + info['tag']
-    subprocess.run(['git', '-c', 'safe.directory=' + source, 'archive', '--format=zip', '--prefix=' + source_name + '/',
-                    '--output=' + str(assets / (source_name + '.zip')), info['commit']],
-                   check=True, env={**os.environ, 'TZ': 'UTC'})
+    subprocess.run(
+        [
+            'git',
+            '-c',
+            'safe.directory=' + source,
+            'archive',
+            '--format=zip',
+            '--prefix=' + source_name + '/',
+            '--output=' + str(assets / (source_name + '.zip')),
+            info['commit'],
+        ],
+        check=True,
+        env={**os.environ, 'TZ': 'UTC'},
+    )
     # A clean local clone excludes dirty/untracked files and artifact downloads.
     # Do not mutate the release checkout or manufacture a commit for a ZIP tree.
     with tempfile.TemporaryDirectory(prefix='hue2lox-release-native-') as temporary:
         checkout, output = Path(temporary) / 'source', Path(temporary) / 'packages'
-        subprocess.run(['git', '-c', 'safe.directory=' + source,
-                        '-c', 'safe.directory=' + str(Path(source) / '.git'),
-                        'clone', '--quiet', '--no-hardlinks', '--no-checkout',
-                        '--', source, str(checkout)], check=True)
+        subprocess.run(
+            [
+                'git',
+                '-c',
+                'safe.directory=' + source,
+                '-c',
+                'safe.directory=' + str(Path(source) / '.git'),
+                'clone',
+                '--quiet',
+                '--no-hardlinks',
+                '--no-checkout',
+                '--',
+                source,
+                str(checkout),
+            ],
+            check=True,
+        )
         subprocess.run(['git', 'checkout', '--quiet', '--detach', info['commit']], cwd=checkout, check=True)
-        subprocess.run([sys.executable, '-B', str(checkout / 'scripts/build-native-package.py'),
-                        '--version', info['version'], '--output', str(output)], cwd=checkout, check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                '-B',
+                str(checkout / 'scripts/build-native-package.py'),
+                '--version',
+                info['version'],
+                '--output',
+                str(output),
+            ],
+            cwd=checkout,
+            check=True,
+        )
         package = output / ('hue2lox-' + info['version'] + '-native.tar.gz')
         with tarfile.open(package) as archive:
             members = archive.getmembers()
-            if any(not entry.isfile() or not entry.name.startswith('hue2lox-native/')
-                   or '..' in Path(entry.name).parts for entry in members):
+            if any(
+                not entry.isfile() or not entry.name.startswith('hue2lox-native/') or '..' in Path(entry.name).parts
+                for entry in members
+            ):
                 raise ValueError('Unexpected native package entry')
             manifest = json.load(archive.extractfile('hue2lox-native/manifest.json'))
-            if (manifest['commit'] != info['commit'] or manifest['version'] != info['version']
-                    or manifest['dirty'] is not False):
+            if (
+                manifest['commit'] != info['commit']
+                or manifest['version'] != info['version']
+                or manifest['dirty'] is not False
+            ):
                 raise ValueError('Native package source/version identity mismatch')
             expected = {'hue2lox-native/' + name for name in manifest['files']} | {'hue2lox-native/manifest.json'}
             if len(members) != len(expected) or {entry.name for entry in members} != expected:
@@ -214,8 +274,7 @@ def prepare(info):
 def ensure_asset(info, path):
     """Never replace an existing release asset, including on workflow retries."""
     release = json.loads(run('gh', 'api', f'repos/{REPO}/releases/{info["release_id"]}'))
-    if (release['tag_name'] != info['tag'] or release['draft']
-            or release['prerelease'] != info['prerelease']):
+    if release['tag_name'] != info['tag'] or release['draft'] or release['prerelease'] != info['prerelease']:
         raise ValueError('Release changed during publication')
     matching = [a for a in release['assets'] if a['name'] == path.name]
     if not matching:
@@ -235,7 +294,9 @@ def remote_manifest(reference):
     # Distinguish a missing tag from authentication/network errors: fail closed.
     result = subprocess.run(['docker', 'manifest', 'inspect', reference], text=True, capture_output=True)
     if result.returncode:
-        if any(message in result.stderr.lower() for message in ('manifest unknown', 'no such manifest', 'name unknown')):
+        if any(
+            message in result.stderr.lower() for message in ('manifest unknown', 'no such manifest', 'name unknown')
+        ):
             return None
         raise RuntimeError('Cannot inspect registry tag: ' + result.stderr.strip())
     return json.loads(result.stdout)
@@ -308,7 +369,13 @@ def verify_public(info):
     # Verify BOTH registries before recording completion or moving ANY latest tag.
     registries = {image: verify_registry(info, image) for image in IMAGES}
     path = Path('container-digests.json')
-    path.write_text(json.dumps({'tag': info['tag'], 'commit': info['commit'], 'platforms': registries[IMAGE], 'registries': registries}, indent=2) + '\n')
+    path.write_text(
+        json.dumps(
+            {'tag': info['tag'], 'commit': info['commit'], 'platforms': registries[IMAGE], 'registries': registries},
+            indent=2,
+        )
+        + '\n'
+    )
     ensure_asset(info, path)
     checksum = Path('container-digests.json.sha256')
     checksum.write_text(digest(path) + '  ' + path.name + '\n')
@@ -317,7 +384,9 @@ def verify_public(info):
         latest = json.loads(run('gh', 'api', f'repos/{REPO}/releases/latest'))
         if latest['tag_name'] == info['tag']:
             for image, digests in registries.items():
-                subprocess.run(['docker', 'manifest', 'create', '--amend', image + ':latest', *digests.values()], check=True)
+                subprocess.run(
+                    ['docker', 'manifest', 'create', '--amend', image + ':latest', *digests.values()], check=True
+                )
                 subprocess.run(['docker', 'manifest', 'push', image + ':latest'], check=True)
         else:
             print('Stable release is not GitHub latest; leaving the latest image unchanged.')
@@ -325,7 +394,18 @@ def verify_public(info):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('validate', 'prepare', 'publish', 'verify-public', 'source-packages', 'check-readiness', 'source-fingerprint'))
+    parser.add_argument(
+        'command',
+        choices=(
+            'validate',
+            'prepare',
+            'publish',
+            'verify-public',
+            'source-packages',
+            'check-readiness',
+            'source-fingerprint',
+        ),
+    )
     parser.add_argument('--version', help='Offline source-packages/check-readiness; does not create a release')
     parser.add_argument('--commit', help='Offline source-packages only; defaults to HEAD')
     parser.add_argument('--output', type=Path, help='New local directory for offline packages')
@@ -334,28 +414,44 @@ def main():
     if command == 'source-fingerprint':
         if args.version or args.commit or args.output:
             parser.error('source-fingerprint accepts no extra options')
-        commit=run('git','rev-parse','HEAD')
-        print(json.dumps({'commit':commit,'source_sha256':acceptance_source_digest(commit),
-                          'dirty':bool(run('git','status','--porcelain'))},indent=2))
+        commit = run('git', 'rev-parse', 'HEAD')
+        print(
+            json.dumps(
+                {
+                    'commit': commit,
+                    'source_sha256': acceptance_source_digest(commit),
+                    'dirty': bool(run('git', 'status', '--porcelain')),
+                },
+                indent=2,
+            )
+        )
         return
     if command == 'check-readiness':
         if args.commit or args.output:
             parser.error('check-readiness accepts only --version')
-        version=args.version or json.loads((Path(__file__).resolve().parents[1]/'install/release-image.json').read_text())['version']
-        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?',version):
+        version = (
+            args.version
+            or json.loads((Path(__file__).resolve().parents[1] / 'install/release-image.json').read_text())['version']
+        )
+        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[1-9][0-9]*)?', version):
             parser.error('Expected a version such as 1.0.2 or 1.0.2-rc.1')
         try:
-            check_stable_readiness({'version':version,'prerelease':'-rc.' in version,'commit':run('git','rev-parse','HEAD')})
+            check_stable_readiness(
+                {'version': version, 'prerelease': '-rc.' in version, 'commit': run('git', 'rev-parse', 'HEAD')}
+            )
         except ValueError as error:
-            parser.exit(1,str(error)+'\n')
+            parser.exit(1, str(error) + '\n')
         print('Readiness check passed; no release, registry or installation changed.')
         return
     if command == 'source-packages':
         if not args.version or not args.output:
             parser.error('source-packages requires --version and --output')
-        info = {'version': args.version, 'tag': 'v' + args.version,
-                'commit': args.commit or run('git', '-c', 'safe.directory=' + str(Path.cwd().resolve()),
-                                             'rev-parse', 'HEAD')}
+        info = {
+            'version': args.version,
+            'tag': 'v' + args.version,
+            'commit': args.commit
+            or run('git', '-c', 'safe.directory=' + str(Path.cwd().resolve()), 'rev-parse', 'HEAD'),
+        }
         args.output.mkdir(parents=True, exist_ok=False)
         prepare_source_packages(info, args.output)
         paths = sorted(args.output.iterdir())

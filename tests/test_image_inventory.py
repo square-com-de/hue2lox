@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location('image_inventory', ROOT/'scripts/image-inventory.py')
+spec = importlib.util.spec_from_file_location('image_inventory', ROOT / 'scripts/image-inventory.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
@@ -22,23 +22,29 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(module.apk_packages('F:usr/lib\nR:file.so\n\n'), [])
 
     def test_publisher_cannot_push_before_materials_are_approved(self):
-        workflow = (ROOT/'.github/workflows/publish-image.yml').read_text()
+        workflow = (ROOT / '.github/workflows/publish-image.yml').read_text()
         self.assertIn('push: false', workflow)
         self.assertNotIn('login-action', workflow)
         self.assertNotIn('packages: write', workflow)
 
     def test_dockerfiles_match_the_inventory_base(self):
         import json
-        lock = json.loads((ROOT/'compliance/base-image.json').read_text())
+
+        lock = json.loads((ROOT / 'compliance/base-image.json').read_text())
         expected = 'FROM ' + lock['image'] + '@' + lock['index_digest']
         for path in ('Dockerfile', 'docker/Dockerfile.status'):
-            self.assertEqual((ROOT/path).read_text().splitlines()[0], expected)
+            self.assertEqual((ROOT / path).read_text().splitlines()[0], expected)
 
     def test_python_library_roots_follow_interpreter_configuration(self):
         from unittest.mock import patch
-        paths = {'stdlib': '/usr/local/lib/python3.15',
-                 'purelib': '/usr/local/lib/python3.15/site-packages',
-                 'platlib': '/usr/local/lib/python3.15/site-packages'}
+
+        paths = {
+            'stdlib': '/usr/local/lib/python3.15',
+            'purelib': '/usr/local/lib/python3.15/site-packages',
+            'platlib': '/usr/local/lib/python3.15/site-packages',
+        }
         with patch.object(module.sysconfig, 'get_path', side_effect=paths.__getitem__):
-            self.assertEqual(module.python_library_roots(),
-                             [Path('/usr/local/lib/python3.15'), Path('/usr/local/lib/python3.15/site-packages')])
+            self.assertEqual(
+                module.python_library_roots(),
+                [Path('/usr/local/lib/python3.15'), Path('/usr/local/lib/python3.15/site-packages')],
+            )

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Test unpublished source/native assets from one commit on isolated empty state."""
+
 import argparse
 import hashlib
 import json
@@ -23,8 +24,20 @@ def main():
     with tempfile.TemporaryDirectory(prefix='hue2lox-package-check-') as temporary:
         work = Path(temporary)
         packages = work / 'packages'
-        subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/release-image.py'), 'source-packages',
-                        '--version', args.version, '--output', str(packages)], cwd=ROOT, check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                '-B',
+                str(ROOT / 'scripts/release-image.py'),
+                'source-packages',
+                '--version',
+                args.version,
+                '--output',
+                str(packages),
+            ],
+            cwd=ROOT,
+            check=True,
+        )
         for line in (packages / 'SHA256SUMS.txt').read_text().splitlines():
             expected, name = line.split('  ')
             assert hashlib.sha256((packages / name).read_bytes()).hexdigest() == expected
@@ -37,16 +50,42 @@ def main():
         subprocess.run([sys.executable, '-B', str(source / 'scripts/smoke-install.py')], cwd=source, check=True)
         native = packages / f'hue2lox-{args.version}-native.tar.gz'
         checksum = hashlib.sha256(native.read_bytes()).hexdigest()
-        subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/smoke-native.py'),
-                        '--package', str(native), '--sha256', checksum], check=True)
+        subprocess.run(
+            [
+                sys.executable,
+                '-B',
+                str(ROOT / 'scripts/smoke-native.py'),
+                '--package',
+                str(native),
+                '--sha256',
+                checksum,
+            ],
+            check=True,
+        )
         # The source ZIP has no Git identity. It must accept the supplied native
         # archive, not synthesize a commit or fetch mutable main.
-        subprocess.run([sys.executable, '-B', str(source / 'scripts/native-assistant.py'), 'inspect',
-                        '--package', str(native), '--sha256', checksum], cwd=source, check=True)
-        print('PASS: source ZIP and native archive, checksum, ZIP-based native handoff and actual HTTPS/password/restart tests.')
+        subprocess.run(
+            [
+                sys.executable,
+                '-B',
+                str(source / 'scripts/native-assistant.py'),
+                'inspect',
+                '--package',
+                str(native),
+                '--sha256',
+                checksum,
+            ],
+            cwd=source,
+            check=True,
+        )
+        print(
+            'PASS: source ZIP and native archive, checksum, ZIP-based native handoff and actual HTTPS/password/restart tests.'
+        )
         if args.docker:
             subprocess.run(['sh', str(source / 'scripts/ci-container.sh')], cwd=source, check=True)
-            print('PASS: Docker built and exercised from the release source ZIP; no registry publication or hardware access.')
+            print(
+                'PASS: Docker built and exercised from the release source ZIP; no registry publication or hardware access.'
+            )
 
 
 if __name__ == '__main__':

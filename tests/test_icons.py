@@ -1,13 +1,18 @@
 """Original icon metadata mapping and shipped asset regression checks."""
+
 from pathlib import Path
 import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
-ROOT=Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
+
+
 class IconTests(unittest.TestCase):
     def test_mapping_and_untrusted_metadata(self):
-        script=(ROOT/'web/lamp-icons.js').read_text()+'''
+        script = (
+            (ROOT / 'web/lamp-icons.js').read_text()
+            + '''
 const assert=require('node:assert/strict');
 for(const [light,expected] of [
  [{model:'1746430P7',archetype:'wall_lantern'},'resonate'],[{model:'929003553001',archetype:'wall_lantern'},'resonate'],[{model:'LTO001',archetype:'vintage_bulb'},'filament'],[{model:'LTO001',icon_override:'table'},'table'],[{model:'LLC020'},'portable'],[{archetype:'hue_go'},'portable'],
@@ -23,16 +28,18 @@ for(const [light,expected] of [
 }
 assert.equal(Object.keys(LAMP_ICONS).length,22);
 '''
-        subprocess.run(['node','-e',script],check=True)
+        )
+        subprocess.run(['node', '-e', script], check=True)
+
     def test_original_sources_and_removed_bundle(self):
-        sources=list((ROOT/'web/lamp-icons').glob('*.svg'))
-        self.assertEqual(len(sources),22)
+        sources = list((ROOT / 'web/lamp-icons').glob('*.svg'))
+        self.assertEqual(len(sources), 22)
         for path in sources:
-            root=ET.parse(path).getroot()
-            self.assertEqual(root.attrib['viewBox'],'0 0 64 64')
+            root = ET.parse(path).getroot()
+            self.assertEqual(root.attrib['viewBox'], '0 0 64 64')
             for element in root.iter():
-                self.assertIn(element.tag.split('}')[-1],('svg','path','ellipse','circle','rect'))
-        for name in ('hue-icons.js','hue-icons-license.txt'):
-            self.assertFalse((ROOT/'web'/name).exists())
-            self.assertNotIn('/assets/'+name,(ROOT/'web/index.html').read_text())
-            self.assertNotIn('/assets/'+name,(ROOT/'src/app.py').read_text())
+                self.assertIn(element.tag.split('}')[-1], ('svg', 'path', 'ellipse', 'circle', 'rect'))
+        for name in ('hue-icons.js', 'hue-icons-license.txt'):
+            self.assertFalse((ROOT / 'web' / name).exists())
+            self.assertNotIn('/assets/' + name, (ROOT / 'web/index.html').read_text())
+            self.assertNotIn('/assets/' + name, (ROOT / 'src/app.py').read_text())

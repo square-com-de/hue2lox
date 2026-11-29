@@ -21,8 +21,7 @@ SHA = 'a' * 40
 
 
 def event(tag='v1.0.0-rc.6', prerelease=True):
-    return {'action': 'published', 'release': {'id': 42, 'tag_name': tag,
-            'draft': False, 'prerelease': prerelease}}
+    return {'action': 'published', 'release': {'id': 42, 'tag_name': tag, 'draft': False, 'prerelease': prerelease}}
 
 
 class ReleaseTests(unittest.TestCase):
@@ -38,8 +37,18 @@ class ReleaseTests(unittest.TestCase):
         for name in ('workflow_dispatch', 'push', 'pull_request'):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 m.plan(event(), name, m.REPO, SHA)
-        for tag in ('main', 'v1.0.0-rc.1', 'v1.0.0-rc.2', 'v1.0.0-rc.3', 'v1.0.0-rc.4', 'v1.0.0-rc.5',
-                    'v0.9.0', 'v01.0.0', 'v1.0.0-rc.0', 'v1.0.0; echo bad'):
+        for tag in (
+            'main',
+            'v1.0.0-rc.1',
+            'v1.0.0-rc.2',
+            'v1.0.0-rc.3',
+            'v1.0.0-rc.4',
+            'v1.0.0-rc.5',
+            'v0.9.0',
+            'v01.0.0',
+            'v1.0.0-rc.0',
+            'v1.0.0; echo bad',
+        ):
             with self.subTest(tag=tag), self.assertRaises(ValueError):
                 m.plan(event(tag), 'release', m.REPO, SHA)
         for field, value in [('draft', True), ('prerelease', False), ('id', None)]:
@@ -58,8 +67,12 @@ class ReleaseTests(unittest.TestCase):
             m.plan(event('v1.0.0', True), 'release', m.REPO, SHA)
 
     def test_evidence_must_match_source_platform_and_label(self):
-        image = {'Id': 'sha256:123', 'Architecture': 'arm64', 'Os': 'linux',
-                 'Config': {'Labels': {'org.opencontainers.image.revision': SHA}}}
+        image = {
+            'Id': 'sha256:123',
+            'Architecture': 'arm64',
+            'Os': 'linux',
+            'Config': {'Labels': {'org.opencontainers.image.revision': SHA}},
+        }
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             (path / 'source-commit.txt').write_text(SHA)
@@ -89,28 +102,38 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'source.zip'
             path.write_bytes(b'expected source')
-            release = {'tag_name': info['tag'], 'draft': False, 'prerelease': True, 'assets': [
-                {'name': path.name, 'browser_download_url': 'https://example.org/asset'}]}
-            with patch.object(m, 'run', return_value=json.dumps(release)), \
-                 patch.object(m.subprocess, 'run') as upload, \
-                 patch.object(m.urllib.request, 'urlopen', return_value=io.BytesIO(path.read_bytes())) as fetch:
+            release = {
+                'tag_name': info['tag'],
+                'draft': False,
+                'prerelease': True,
+                'assets': [{'name': path.name, 'browser_download_url': 'https://example.org/asset'}],
+            }
+            with (
+                patch.object(m, 'run', return_value=json.dumps(release)),
+                patch.object(m.subprocess, 'run') as upload,
+                patch.object(m.urllib.request, 'urlopen', return_value=io.BytesIO(path.read_bytes())) as fetch,
+            ):
                 m.ensure_asset(info, path)
                 upload.assert_not_called()
                 fetch.assert_called_once_with('https://example.org/asset', timeout=120)
-            with patch.object(m, 'run', return_value=json.dumps(release)), \
-                 patch.object(m.subprocess, 'run') as upload, \
-                 patch.object(m.urllib.request, 'urlopen', return_value=io.BytesIO(b'other')):
+            with (
+                patch.object(m, 'run', return_value=json.dumps(release)),
+                patch.object(m.subprocess, 'run') as upload,
+                patch.object(m.urllib.request, 'urlopen', return_value=io.BytesIO(b'other')),
+            ):
                 with self.assertRaisesRegex(ValueError, 'refusing to overwrite'):
                     m.ensure_asset(info, path)
                 upload.assert_not_called()
 
     def test_wrong_loaded_candidate_stops_before_registry_push(self):
         info = m.plan(event(), 'release', m.REPO, SHA)
-        with patch.object(m.Path, 'iterdir', return_value=iter([])), \
-             patch.object(m.subprocess, 'run') as commands, \
-             patch.object(m, 'verify_inventory', return_value='expected'), \
-             patch.object(m, 'run', return_value='different'), \
-             patch.object(m, 'remote_manifest') as registry:
+        with (
+            patch.object(m.Path, 'iterdir', return_value=iter([])),
+            patch.object(m.subprocess, 'run') as commands,
+            patch.object(m, 'verify_inventory', return_value='expected'),
+            patch.object(m, 'run', return_value='different'),
+            patch.object(m, 'remote_manifest') as registry,
+        ):
             with self.assertRaisesRegex(ValueError, 'Loaded image'):
                 m.publish(info)
             registry.assert_not_called()
@@ -118,14 +141,15 @@ class ReleaseTests(unittest.TestCase):
 
     def test_rc_public_verification_never_promotes_latest(self):
         info = m.plan(event(), 'release', m.REPO, SHA)
-        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}}
-                     for a in m.ARCHES]
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(m, 'run', side_effect=[json.dumps(manifests), 'image-id', 'image-id'] * 2) as reads, \
-             patch.object(m.subprocess, 'run') as commands, \
-             patch.object(m, 'verify_inventory', return_value='image-id'), \
-             patch.object(m, 'ensure_asset') as asset, \
-             patch.object(m, 'Path', side_effect=lambda name: Path(directory) / name):
+        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}} for a in m.ARCHES]
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(m, 'run', side_effect=[json.dumps(manifests), 'image-id', 'image-id'] * 2) as reads,
+            patch.object(m.subprocess, 'run') as commands,
+            patch.object(m, 'verify_inventory', return_value='image-id'),
+            patch.object(m, 'ensure_asset') as asset,
+            patch.object(m, 'Path', side_effect=lambda name: Path(directory) / name),
+        ):
             m.verify_public(info)
             self.assertTrue(asset.called)
             self.assertFalse(any('latest' in str(c) for c in commands.call_args_list))
@@ -139,7 +163,9 @@ class ReleaseTests(unittest.TestCase):
             os.chdir(directory)
             try:
                 subprocess.run(['git', 'init', '-q'], check=True)
-                builder_spec = importlib.util.spec_from_file_location('fixture_builder', ROOT / 'scripts/build-native-package.py')
+                builder_spec = importlib.util.spec_from_file_location(
+                    'fixture_builder', ROOT / 'scripts/build-native-package.py'
+                )
                 builder = importlib.util.module_from_spec(builder_spec)
                 builder_spec.loader.exec_module(builder)
                 for tree in builder.TREES:
@@ -150,8 +176,21 @@ class ReleaseTests(unittest.TestCase):
                     shutil.copyfile(ROOT / name, destination)
                 Path('README.md').write_text('committed source')
                 subprocess.run(['git', 'add', '.'], check=True)
-                subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.org',
-                                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture'], check=True)
+                subprocess.run(
+                    [
+                        'git',
+                        '-c',
+                        'user.name=Test',
+                        '-c',
+                        'user.email=test@example.org',
+                        '-c',
+                        'commit.gpgsign=false',
+                        'commit',
+                        '-qm',
+                        'fixture',
+                    ],
+                    check=True,
+                )
                 commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
                 Path('private-untracked.txt').write_text('not a release file')
                 original_app = Path('src/app.py').read_bytes()
@@ -169,8 +208,10 @@ class ReleaseTests(unittest.TestCase):
                         return subprocess.CompletedProcess(args, 0)
                     return original_run(args, **kwargs)
 
-                with patch.object(m.subprocess, 'run', side_effect=command), \
-                     patch.object(m, 'verify_inventory', return_value='image-id'):
+                with (
+                    patch.object(m.subprocess, 'run', side_effect=command),
+                    patch.object(m, 'verify_inventory', return_value='image-id'),
+                ):
                     with patch.dict(os.environ, {'TZ': 'Pacific/Honolulu'}):
                         assets = m.prepare(info)
                 with zipfile.ZipFile(assets / 'hue2lox-v1.0.0-rc.6.zip') as archive:
@@ -185,15 +226,21 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(archive.extractfile('hue2lox-native/src/app.py').read(), original_app)
                     self.assertFalse(any('private-untracked' in name for name in archive.getnames()))
                     for name, expected in manifest['files'].items():
-                        self.assertEqual(hashlib.sha256(archive.extractfile('hue2lox-native/' + name).read()).hexdigest(), expected)
+                        self.assertEqual(
+                            hashlib.sha256(archive.extractfile('hue2lox-native/' + name).read()).hexdigest(), expected
+                        )
                 Path('second').mkdir()
                 with patch.dict(os.environ, {'TZ': 'Asia/Tokyo'}):
                     m.prepare_source_packages(info, Path('second'))
                 self.assertEqual((assets / native_name).read_bytes(), (Path('second') / native_name).read_bytes())
-                self.assertEqual((assets / 'hue2lox-v1.0.0-rc.6.zip').read_bytes(), (Path('second') / 'hue2lox-v1.0.0-rc.6.zip').read_bytes())
+                self.assertEqual(
+                    (assets / 'hue2lox-v1.0.0-rc.6.zip').read_bytes(),
+                    (Path('second') / 'hue2lox-v1.0.0-rc.6.zip').read_bytes(),
+                )
                 for line in (assets / 'SHA256SUMS.txt').read_text().splitlines():
                     expected, name = line.split('  ')
                     self.assertEqual(m.digest(assets / name), expected)
+
                 # Reject a corrupted native member before any asset upload.
                 def corrupt_package(args, **kwargs):
                     result = original_run(args, **kwargs)
@@ -208,9 +255,12 @@ class ReleaseTests(unittest.TestCase):
                                     entry.size = len(content)
                                 archive.addfile(entry, io.BytesIO(content))
                     return result
+
                 Path('tampered').mkdir()
-                with patch.object(m.subprocess, 'run', side_effect=corrupt_package), \
-                     self.assertRaisesRegex(ValueError, 'file hash mismatch'):
+                with (
+                    patch.object(m.subprocess, 'run', side_effect=corrupt_package),
+                    self.assertRaisesRegex(ValueError, 'file hash mismatch'),
+                ):
                     m.prepare_source_packages(info, Path('tampered'))
                 self.assertFalse((Path('tampered') / native_name).exists())
             finally:
@@ -235,21 +285,29 @@ class ReleaseTests(unittest.TestCase):
     @patch.object(m, 'check_stable_readiness')
     def test_stable_promotion_requires_github_latest_and_public_verification(self, _readiness):
         info = m.plan(event('v1.0.0', False), 'release', m.REPO, SHA)
-        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}}
-                     for a in m.ARCHES]
+        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}} for a in m.ARCHES]
         for latest in ('v1.0.0', 'v1.1.0'):
-            with self.subTest(latest=latest), tempfile.TemporaryDirectory() as directory, \
-                 patch.object(m, 'run', side_effect=[json.dumps(manifests), 'image-id', 'image-id'] * 2 +
-                                                   [json.dumps({'tag_name': latest})]), \
-                 patch.object(m.subprocess, 'run') as commands, \
-                 patch.object(m, 'verify_inventory', return_value='image-id'), \
-                 patch.object(m, 'ensure_asset'), \
-                 patch.object(m, 'Path', side_effect=lambda name: Path(directory) / name):
+            with (
+                self.subTest(latest=latest),
+                tempfile.TemporaryDirectory() as directory,
+                patch.object(
+                    m,
+                    'run',
+                    side_effect=[json.dumps(manifests), 'image-id', 'image-id'] * 2
+                    + [json.dumps({'tag_name': latest})],
+                ),
+                patch.object(m.subprocess, 'run') as commands,
+                patch.object(m, 'verify_inventory', return_value='image-id'),
+                patch.object(m, 'ensure_asset'),
+                patch.object(m, 'Path', side_effect=lambda name: Path(directory) / name),
+            ):
                 m.verify_public(info)
                 pushes = [c.args[0] for c in commands.call_args_list if 'push' in c.args[0]]
                 self.assertEqual(len(pushes), 2 if latest == 'v1.0.0' else 0)
-        with patch.object(m, 'run', side_effect=RuntimeError('anonymous access denied')), \
-             patch.object(m.subprocess, 'run') as commands:
+        with (
+            patch.object(m, 'run', side_effect=RuntimeError('anonymous access denied')),
+            patch.object(m.subprocess, 'run') as commands,
+        ):
             with self.assertRaises(RuntimeError):
                 m.verify_public(info)
             commands.assert_not_called()
@@ -257,6 +315,7 @@ class ReleaseTests(unittest.TestCase):
     def test_both_registries_receive_same_candidates_and_retry_existing_version(self):
         info = m.plan(event(), 'release', m.REPO, SHA)
         for existing in (False, True):
+
             def read(*args, **kwargs):
                 if args[:3] == ('docker', 'image', 'inspect'):
                     return 'image-id'
@@ -269,28 +328,34 @@ class ReleaseTests(unittest.TestCase):
                     return {'config': {'digest': 'image-id'}}
                 return {'manifests': [{'digest': 'sha256:platform'}]}
 
-            with self.subTest(existing=existing), \
-                 patch.object(m.Path, 'iterdir', return_value=iter([])), \
-                 patch.object(m, 'run', side_effect=read), \
-                 patch.object(m, 'remote_manifest', side_effect=manifest), \
-                 patch.object(m, 'verify_inventory', return_value='image-id'), \
-                 patch.object(m.subprocess, 'run') as commands:
+            with (
+                self.subTest(existing=existing),
+                patch.object(m.Path, 'iterdir', return_value=iter([])),
+                patch.object(m, 'run', side_effect=read),
+                patch.object(m, 'remote_manifest', side_effect=manifest),
+                patch.object(m, 'verify_inventory', return_value='image-id'),
+                patch.object(m.subprocess, 'run') as commands,
+            ):
                 m.publish(info)
                 tags = [c.args[0] for c in commands.call_args_list if c.args[0][:2] == ['docker', 'tag']]
                 self.assertEqual(len(tags), 4)
                 self.assertEqual({t[2] for t in tags}, {'image-id'})
-                self.assertEqual({t[3] for t in tags},
-                                 {image + ':1.0.0-rc.6-' + arch for image in m.IMAGES for arch in m.ARCHES})
+                self.assertEqual(
+                    {t[3] for t in tags}, {image + ':1.0.0-rc.6-' + arch for image in m.IMAGES for arch in m.ARCHES}
+                )
                 creations = [c for c in commands.call_args_list if c.args[0][:3] == ['docker', 'manifest', 'create']]
                 self.assertEqual(len(creations), 0 if existing else 2)
 
     def test_existing_different_image_in_either_registry_is_not_overwritten(self):
         info = m.plan(event(), 'release', m.REPO, SHA)
         for image in m.IMAGES:
-            with self.subTest(image=image), patch.object(m.subprocess, 'run') as commands, \
-                 patch.object(m, 'run', return_value='image-id'), \
-                 patch.object(m, 'verify_inventory', return_value='image-id'), \
-                 patch.object(m, 'remote_manifest', return_value={'config': {'digest': 'other-id'}}):
+            with (
+                self.subTest(image=image),
+                patch.object(m.subprocess, 'run') as commands,
+                patch.object(m, 'run', return_value='image-id'),
+                patch.object(m, 'verify_inventory', return_value='image-id'),
+                patch.object(m, 'remote_manifest', return_value={'config': {'digest': 'other-id'}}),
+            ):
                 with self.assertRaisesRegex(ValueError, 'Refusing to replace'):
                     m.publish_registry(info, image)
                 self.assertFalse(any('push' in c.args[0] for c in commands.call_args_list))
@@ -298,9 +363,13 @@ class ReleaseTests(unittest.TestCase):
     @patch.object(m, 'check_stable_readiness')
     def test_second_registry_failure_prevents_all_stable_promotion(self, _readiness):
         info = m.plan(event('v1.0.0', False), 'release', m.REPO, SHA)
-        with patch.object(m, 'verify_registry', side_effect=[{'amd64': 'digest'}, RuntimeError('Docker Hub unavailable')]), \
-             patch.object(m, 'ensure_asset') as assets, \
-             patch.object(m.subprocess, 'run') as commands:
+        with (
+            patch.object(
+                m, 'verify_registry', side_effect=[{'amd64': 'digest'}, RuntimeError('Docker Hub unavailable')]
+            ),
+            patch.object(m, 'ensure_asset') as assets,
+            patch.object(m.subprocess, 'run') as commands,
+        ):
             with self.assertRaisesRegex(RuntimeError, 'Docker Hub unavailable'):
                 m.verify_public(info)
             assets.assert_not_called()
@@ -308,12 +377,14 @@ class ReleaseTests(unittest.TestCase):
 
     def test_public_image_mismatch_in_either_registry_fails(self):
         info = m.plan(event(), 'release', m.REPO, SHA)
-        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}}
-                     for a in m.ARCHES]
+        manifests = [{'Descriptor': {'platform': {'architecture': a}, 'digest': 'sha256:' + a}} for a in m.ARCHES]
         for image in m.IMAGES:
-            with self.subTest(image=image), patch.object(m, 'run', side_effect=[json.dumps(manifests), 'wrong-id']), \
-                 patch.object(m, 'verify_inventory', return_value='expected-id'), \
-                 patch.object(m.subprocess, 'run'):
+            with (
+                self.subTest(image=image),
+                patch.object(m, 'run', side_effect=[json.dumps(manifests), 'wrong-id']),
+                patch.object(m, 'verify_inventory', return_value='expected-id'),
+                patch.object(m.subprocess, 'run'),
+            ):
                 with self.assertRaisesRegex(ValueError, 'Public image differs'):
                     m.verify_registry(info, image)
 

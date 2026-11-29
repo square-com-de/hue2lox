@@ -1,4 +1,5 @@
 """TLS-verified client for one configured Hue v2 light."""
+
 import http.client
 import json
 import os
@@ -16,6 +17,7 @@ BRIDGE_DEADLINE_SECONDS = 5
 
 class BridgeConnection(http.client.HTTPSConnection):
     """Keep the transport reachable even when HTTPResponse owns its file object."""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._transport_lock = threading.Lock()
@@ -44,8 +46,7 @@ class BridgeConnection(http.client.HTTPSConnection):
         raw = socket.create_connection((self.host, self.port), self.timeout)
         self._track(raw)
         try:
-            self.sock = self._context.wrap_socket(
-                raw, server_hostname=self.bridge_id, do_handshake_on_connect=False)
+            self.sock = self._context.wrap_socket(raw, server_hostname=self.bridge_id, do_handshake_on_connect=False)
             self._track(self.sock)
             self.sock.do_handshake()
         except BaseException:
@@ -89,6 +90,7 @@ def decode_json_document(raw, strict=False):
                 raise ValueError('JSON nesting limit exceeded')
         elif char in ']}':
             depth -= 1
+
     def pairs(items):
         result = {}
         for key, value in items:
@@ -96,8 +98,10 @@ def decode_json_document(raw, strict=False):
                 raise ValueError('duplicate JSON key')
             result[key] = value
         return result
+
     def constant(value):
         raise ValueError('non-finite JSON constant')
+
     return json.loads(text, object_pairs_hook=pairs, parse_constant=constant) if strict else json.loads(text)
 
 
@@ -105,10 +109,16 @@ def legacy_target():
     target = os.environ.get('HUE_LIGHT_ID')
     if os.environ.get('HUE_REGISTRY_FILE'):
         from bridge_store import read_registry
+
         for bridge in read_registry()['bridges']:
             for light in bridge.get('lights', []):
                 matches = light['id'] == target if target else light.get('control_path') == '/hue-go/state'
-                if matches and light.get('present') is not False and not light.get('ignored') and not light.get('removed'):
+                if (
+                    matches
+                    and light.get('present') is not False
+                    and not light.get('ignored')
+                    and not light.get('removed')
+                ):
                     if bridge.get('enabled') is not True or not bridge.get('key_file'):
                         raise ValueError('legacy light bridge disabled')
                     return bridge, light['id']
@@ -116,8 +126,11 @@ def legacy_target():
     host, identity = os.environ.get('HUE_BRIDGE_IP'), os.environ.get('HUE_BRIDGE_ID')
     if not host or not identity or not target:
         raise ValueError('legacy bridge and light must be configured explicitly')
-    return {'host':host, 'bridge_id':identity,
-            'key_file':os.environ.get('HUE_KEY_FILE', '/run/secrets/hue_key')}, target
+    return {
+        'host': host,
+        'bridge_id': identity,
+        'key_file': os.environ.get('HUE_KEY_FILE', '/run/secrets/hue_key'),
+    }, target
 
 
 def default_bridge():
@@ -173,7 +186,12 @@ def request_resources(bridge, kind=''):
     if kind not in ('', 'light'):
         raise ValueError('invalid resource kind')
     document = request_document('GET', '/clip/v2/resource' + ('/' + kind if kind else ''), bridge=bridge)
-    if type(document) is not dict or document.get('errors') != [] or type(document.get('data')) is not list or any(type(item) is not dict for item in document['data']):
+    if (
+        type(document) is not dict
+        or document.get('errors') != []
+        or type(document.get('data')) is not list
+        or any(type(item) is not dict for item in document['data'])
+    ):
         raise BridgeRequestError('bridge API response invalid')
     return document['data']
 
@@ -186,7 +204,13 @@ def request_light(method, payload=None, bridge=None, target_light=None):
         light_id = target_light
     document = request_document(method, '/clip/v2/resource/light/' + light_id, payload=payload, bridge=bridge)
     resources = document.get('data') if type(document) is dict else None
-    if type(document) is not dict or document.get('errors') != [] or type(resources) is not list or len(resources) != 1 or type(resources[0]) is not dict:
+    if (
+        type(document) is not dict
+        or document.get('errors') != []
+        or type(resources) is not list
+        or len(resources) != 1
+        or type(resources[0]) is not dict
+    ):
         raise BridgeRequestError('bridge API response invalid')
     return light_id, resources[0]
 
@@ -200,10 +224,16 @@ def light_status(light_id, light):
         raise ValueError('invalid lamp state')
     if 'dimming' in light and (type(brightness) not in (int, float) or not 0 <= brightness <= 100):
         raise ValueError('invalid dimming state')
-    return {'status': 'ok', 'light_id': light_id,
-            'xy': light.get('color', {}).get('xy'), 'color_temperature': light.get('color_temperature'),
-            'name': light.get('metadata', {}).get('name', ''),
-            'on': on, 'brightness': brightness, 'tls_verified': True}
+    return {
+        'status': 'ok',
+        'light_id': light_id,
+        'xy': light.get('color', {}).get('xy'),
+        'color_temperature': light.get('color_temperature'),
+        'name': light.get('metadata', {}).get('name', ''),
+        'on': on,
+        'brightness': brightness,
+        'tls_verified': True,
+    }
 
 
 def read_status(bridge=None, light_id=None):
@@ -228,20 +258,25 @@ def read_bridge_statuses(bridge):
 def state_payload(state, light=None):
     """Validate everything before opening a bridge connection."""
     import math
-    if type(state) is not dict or not state or set(state) - {'on', 'brightness', 'rgb', 'loxone_rgb', 'kelvin', 'loxone_lumitech'}:
+
+    if (
+        type(state) is not dict
+        or not state
+        or set(state) - {'on', 'brightness', 'rgb', 'loxone_rgb', 'kelvin', 'loxone_lumitech'}
+    ):
         raise ValueError('expected supported state fields')
     if 'loxone_lumitech' in state:
         if len(state) != 1:
             raise ValueError('loxone_lumitech cannot be combined with other fields')
         return state_payload(loxone_lumitech(state['loxone_lumitech']), light)
     if 'kelvin' in state:
-        if set(state) - {'kelvin','brightness','on'} or state.get('on') is False:
+        if set(state) - {'kelvin', 'brightness', 'on'} or state.get('on') is False:
             raise ValueError('temperature conflicts with color or off')
         mirek = kelvin_mirek(state['kelvin'], light)
-        base = state_payload({k:v for k,v in state.items() if k != 'kelvin'} or {'on':True}, light)
+        base = state_payload({k: v for k, v in state.items() if k != 'kelvin'} or {'on': True}, light)
         if not base['on']['on']:
             return base
-        return {**base,'color_temperature':{'mirek':mirek}}
+        return {**base, 'color_temperature': {'mirek': mirek}}
     if 'loxone_rgb' in state:
         if len(state) != 1:
             raise ValueError('loxone_rgb cannot be combined with other fields')
@@ -258,10 +293,10 @@ def state_payload(state, light=None):
             if 'brightness' in state and type(state['brightness']) not in (int, float):
                 raise ValueError('invalid brightness')
             return {'on': {'on': False}}
-        base = state_payload({k: v for k,v in state.items() if k != 'rgb'} or {'on': True}, light)
+        base = state_payload({k: v for k, v in state.items() if k != 'rgb'} or {'on': True}, light)
         if base['on']['on'] is False:
             return base
-        x,y = rgb_xy(state['rgb'], light)
+        x, y = rgb_xy(state['rgb'], light)
         return {**base, 'color': {'xy': {'x': x, 'y': y}}}
     if 'on' in state and type(state['on']) is not bool:
         raise ValueError('on must be boolean')
@@ -319,8 +354,7 @@ def write_state(state, bridge=None, light_id=None):
     if result.get('rid') != light_id or result.get('rtype') != 'light':
         raise ValueError('unexpected command acknowledgement')
     # This confirms bridge acknowledgement, not observed physical lamp state.
-    return {'status': 'accepted', 'light_id': light_id, 'requested': state,
-            'tls_verified': True}
+    return {'status': 'accepted', 'light_id': light_id, 'requested': state, 'tls_verified': True}
 
 
 if __name__ == '__main__':

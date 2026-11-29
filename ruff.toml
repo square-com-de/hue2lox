@@ -1,0 +1,16 @@
+# Formatting and lint rules enforced by scripts/check-quality.py (pinned in CI).
+line-length = 120
+target-version = "py311"
+
+[format]
+# Keep the existing quote style; avoid churn in strings that tests and docs quote.
+quote-style = "preserve"
+
+[lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E402",  # imports after sys.path setup in tests/scripts and deliberate late imports
+    "E501",  # the formatter owns line length; long literals/messages stay readable as-is
+    "E731",  # small lambdas assigned as local helpers
+    "E741",  # short loop names such as `l` for lights
+]

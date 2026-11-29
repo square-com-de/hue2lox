@@ -1,4 +1,5 @@
 """Offline native package integrity and allowlist checks; no installers execute."""
+
 import hashlib
 import importlib.util
 import io
@@ -9,7 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-SPEC = importlib.util.spec_from_file_location('native_package', Path(__file__).resolve().parents[1] / 'scripts/build-native-package.py')
+SPEC = importlib.util.spec_from_file_location(
+    'native_package', Path(__file__).resolve().parents[1] / 'scripts/build-native-package.py'
+)
 package = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(package)
 
@@ -67,7 +70,9 @@ class NativePackageTests(unittest.TestCase):
                 self.assertNotIn('secrets/', name)
                 self.assertNotEqual(name, '.env')
         self.assertEqual(self.build().read_bytes(), original)
-        self.assertEqual((self.output / 'SHA256SUMS').read_text(), hashlib.sha256(original).hexdigest() + '  ' + archive.name + '\n')
+        self.assertEqual(
+            (self.output / 'SHA256SUMS').read_text(), hashlib.sha256(original).hexdigest() + '  ' + archive.name + '\n'
+        )
 
     def test_rejects_unsafe_versions_and_symlinks(self):
         for version in ('../main', '1.0.0/x', '1.0.0\n', 'main', ''):

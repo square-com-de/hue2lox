@@ -1,4 +1,5 @@
 """Installed build identity; no network lookups or mutable application state."""
+
 import argparse
 import json
 from pathlib import Path
@@ -14,8 +15,12 @@ def build_identity(version='', revision=''):
         raise ValueError('Invalid build revision')
     if version and (not re.fullmatch(VERSION, version) or not revision):
         raise ValueError('A release build needs a safe version and exact revision')
-    return {'schema_version': 1, 'version': version or None,
-            'revision': revision or None, 'kind': 'release' if version else 'development'}
+    return {
+        'schema_version': 1,
+        'version': version or None,
+        'revision': revision or None,
+        'kind': 'release' if version else 'development',
+    }
 
 
 def installed_version(root=None):
@@ -27,9 +32,13 @@ def installed_version(root=None):
         try:
             data = json.loads(native.read_text())
             version, commit, dirty = data['version'], data['commit'], data['dirty']
-            if (not isinstance(version, str) or not re.fullmatch(VERSION, version)
-                    or not isinstance(commit, str) or not re.fullmatch(REVISION, commit)
-                    or type(dirty) is not bool):
+            if (
+                not isinstance(version, str)
+                or not re.fullmatch(VERSION, version)
+                or not isinstance(commit, str)
+                or not re.fullmatch(REVISION, commit)
+                or type(dirty) is not bool
+            ):
                 return None
             return 'Hue2Lox ' + version if not dirty else 'Hue2Lox · Entwicklungsbuild'
         except (OSError, ValueError, KeyError, TypeError):
@@ -41,8 +50,7 @@ def installed_version(root=None):
         expected = build_identity(data.get('version') or '', data.get('revision') or '')
         if data != expected:
             return None
-        return ('Hue2Lox ' + data['version'] if data['kind'] == 'release'
-                else 'Hue2Lox · Entwicklungsbuild')
+        return 'Hue2Lox ' + data['version'] if data['kind'] == 'release' else 'Hue2Lox · Entwicklungsbuild'
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
