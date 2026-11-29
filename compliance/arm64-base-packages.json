@@ -199,19 +199,19 @@
   },
   {
     "name": "musl",
-    "version": "1.2.6-r2",
+    "version": "1.2.6-r3",
     "license": "MIT",
     "origin": "musl",
-    "commit": "f5640d3a10f664c9119720c60515265d3d6f6d01",
+    "commit": "8f79d39391b46d6dbf1800fb68b8212a21d5ee2e",
     "url": "https://musl.libc.org/",
     "arch": "aarch64"
   },
   {
     "name": "musl-utils",
-    "version": "1.2.6-r2",
+    "version": "1.2.6-r3",
     "license": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
     "origin": "musl",
-    "commit": "f5640d3a10f664c9119720c60515265d3d6f6d01",
+    "commit": "8f79d39391b46d6dbf1800fb68b8212a21d5ee2e",
     "url": "https://musl.libc.org/",
     "arch": "aarch64"
   },
