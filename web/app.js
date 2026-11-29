@@ -177,9 +177,7 @@ async function refresh() {
   busy = true;
   $('#refresh').disabled = true;
   try {
-    const response = await adminRequest('/api/overview');
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/overview');
     if (result.status !== 'ok') throw Error();
     data = result;
     render();

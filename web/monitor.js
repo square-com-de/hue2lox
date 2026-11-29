@@ -131,9 +131,7 @@ async function loadMonitor() {
   const session = adminSession,
     revision = monitorRevision;
   try {
-    const response = await adminRequest('/api/admin/monitor');
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/monitor');
     if (session !== adminSession || revision !== monitorRevision) return;
     monitorData = result;
     renderMonitor();
@@ -153,9 +151,7 @@ async function monitorAction(action) {
   renderMonitor();
   const session = adminSession;
   try {
-    const response = await adminRequest('/api/admin/monitor/' + action, {});
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/monitor/' + action, {});
     if (session !== adminSession) return;
     monitorData = result;
     document.querySelector('#monitor-message').textContent =

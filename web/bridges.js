@@ -35,9 +35,7 @@ function bridgeManagementReset() {
 }
 async function loadBridgeManagement() {
   try {
-    const response = await adminRequest('/api/admin/bridges');
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/bridges');
     if (!adminSession) return;
     bridgeManagementData = result.bridges;
     renderBridgeManagement();
