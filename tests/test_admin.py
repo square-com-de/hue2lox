@@ -190,7 +190,13 @@ class AdminTests(unittest.TestCase):
             code, _, _ = self.request(path, {'on': True}, {'Authorization': 'Bearer ' + 't' * 48}, method='PUT')
             self.assertEqual(code, 200)
             self.assertEqual(write.call_args.kwargs['light_id'], '00000000-0000-4000-8000-000000000001')
-            self.assertEqual(self.request('/api/lights/og1/unknown/state', {'on': True}, method='PUT')[0], 404)
+            # Without the token, unknown and known paths are indistinguishable.
+            self.assertEqual(self.request('/api/lights/og1/unknown/state', {'on': True}, method='PUT')[0], 401)
+            self.assertEqual(self.request('/api/scenes/og1/unknown/state', {'on': True}, method='PUT')[0], 401)
+            authorized = {'Authorization': 'Bearer ' + 't' * 48}
+            self.assertEqual(
+                self.request('/api/lights/og1/unknown/state', {'on': True}, authorized, method='PUT')[0], 404
+            )
 
 
 if __name__ == '__main__':

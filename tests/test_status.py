@@ -44,7 +44,8 @@ class EndpointTests(unittest.TestCase):
     def test_writes_and_unknown_routes_rejected(self):
         with patch('app.read_status') as read:
             self.assertEqual(self.request('GET', '/unknown')[0], 404)
-            self.assertEqual(self.request('PUT', '/hue-go/status')[0], 404)
+            # Control is disabled here; the path is not resolved before that check.
+            self.assertEqual(self.request('PUT', '/hue-go/status')[0], 403)
             read.assert_not_called()
 
 

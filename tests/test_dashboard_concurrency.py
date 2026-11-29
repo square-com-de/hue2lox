@@ -1,4 +1,4 @@
-"""Blocked bridge refreshes must not serialize local mutations or republish stale state."""
+"""Blocked bridge refreshes must not serialize local mutations, fail, or cache stale state."""
 
 import threading
 import unittest
@@ -7,12 +7,13 @@ import dashboard
 
 
 class DashboardConcurrencyTests(unittest.TestCase):
-    def test_invalidation_is_prompt_and_stale_refresh_is_discarded(self):
+    def test_invalidation_is_prompt_and_interrupted_refresh_is_retried(self):
         dashboard.invalidate()
         started = threading.Event()
         release = threading.Event()
         invalidated = threading.Event()
         errors = []
+        results = []
         registry = {
             'schema_version': 1,
             'bridges': [{'id': 'fixture', 'enabled': True, 'lights': [{'id': 'lamp', 'name': 'Before'}]}],
@@ -26,7 +27,7 @@ class DashboardConcurrencyTests(unittest.TestCase):
 
         def refresh():
             try:
-                dashboard.overview()
+                results.append(dashboard.overview())
             except ValueError as error:
                 errors.append(str(error))
 
@@ -53,8 +54,11 @@ class DashboardConcurrencyTests(unittest.TestCase):
                 if 'mutation' in locals():
                     mutation.join(3)
             self.assertFalse(worker.is_alive())
-            self.assertIsNone(dashboard.CACHE)
-            self.assertEqual(errors, ['overview changed during refresh; retry'])
+            # The interrupted snapshot is discarded and refetched instead of failing.
+            self.assertEqual(errors, [])
+            self.assertEqual(len(results), 1)
+            self.assertIs(results[0], dashboard.CACHE)
+            dashboard.invalidate()
             registry['bridges'][0]['lights'][0]['name'] = 'After'
             result = dashboard.overview()
             self.assertEqual(result['bridges'][0]['lights'][0]['name'], 'After')
@@ -84,4 +88,24 @@ class DashboardConcurrencyTests(unittest.TestCase):
             self.assertEqual(len(results), 4)
             read_registry.assert_called_once()
             self.assertTrue(all(r is results[0] for r in results))
+        dashboard.invalidate()
+
+
+class DashboardRetryLimitTests(unittest.TestCase):
+    def test_constant_invalidation_serves_uncached_fresh_read(self):
+        dashboard.invalidate()
+        registry = {'schema_version': 1, 'bridges': []}
+
+        def changing():
+            dashboard.invalidate()
+            return None
+
+        with (
+            patch('dashboard.read_registry', return_value=registry) as read_registry,
+            patch('dashboard.saved_miniserver', side_effect=changing),
+        ):
+            result = dashboard.overview()
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(read_registry.call_count, dashboard.REFRESH_ATTEMPTS)
+        self.assertIsNone(dashboard.CACHE)
         dashboard.invalidate()
