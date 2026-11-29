@@ -145,7 +145,7 @@ class AdminTests(unittest.TestCase):
         bridge['lights'].append(second)
         path = self.directory / 'registry.json'
         path.write_text(json.dumps(data))
-        with patch.dict(os.environ, {'HUE_REGISTRY_FILE': str(path)}), patch('app.write_state') as write:
+        with patch.dict(os.environ, {'HUE_REGISTRY_FILE': str(path)}), patch('control_api.write_state') as write:
             self.login()
             keys = [bridge['id'] + '/' + l['id'] for l in bridge['lights']]
             code, h, b = self.request(
@@ -185,7 +185,7 @@ class AdminTests(unittest.TestCase):
 
     def test_registered_generic_control_route_requires_existing_token(self):
         path = '/api/lights/eg1/00000000-0000-4000-8000-000000000001/state'
-        with patch('app.write_state', return_value={'status': 'accepted'}) as write:
+        with patch('control_api.write_state', return_value={'status': 'accepted'}) as write:
             self.assertEqual(self.request(path, {'on': True}, method='PUT')[0], 401)
             code, _, _ = self.request(path, {'on': True}, {'Authorization': 'Bearer ' + 't' * 48}, method='PUT')
             self.assertEqual(code, 200)
