@@ -26,9 +26,7 @@ async function loadScenes() {
   const session = adminSession;
   if (!session) return;
   try {
-    const response = await adminRequest('/api/admin/scenes');
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/scenes');
     if (adminSession !== session) return;
     sceneData = result;
     const available = new Set(result.scenes.filter(s => s.available && !s.switch.needs_group).map(s => s.key));
@@ -186,14 +184,7 @@ async function downloadScenes(keys) {
       language: i18n.language,
     });
     if (!response.ok) throw Error();
-    const url = URL.createObjectURL(await response.blob());
-    const a = node('a');
-    a.href = url;
-    a.download = 'Hue2Lox-Szenen.xml';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(await response.blob(), 'Hue2Lox-Szenen.xml');
     message.textContent = include
       ? t('XML heruntergeladen. Sie enthält dein Zugriffstoken.')
       : t('XML heruntergeladen. Token-Platzhalter in Loxone ersetzen.');
@@ -211,9 +202,7 @@ async function scanScenes() {
   message.textContent = t('Szenen und Lampen werden von den gekoppelten Bridges eingelesen …');
   const session = adminSession;
   try {
-    const response = await adminRequest('/api/admin/bridges');
-    if (!response.ok) throw Error();
-    const bridges = (await response.json()).bridges.filter(b => b.paired && b.enabled);
+    const bridges = (await adminJSON('/api/admin/bridges')).bridges.filter(b => b.paired && b.enabled);
     const failed = [];
     for (const bridge of bridges) {
       if (adminSession !== session) return;

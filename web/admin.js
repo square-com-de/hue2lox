@@ -84,6 +84,23 @@ async function adminRequest(path, body) {
     lockAdmin(t('Sitzung abgelaufen. Bitte erneut anmelden.'));
   return response;
 }
+// Admin JSON request that throws on any non-2xx response.
+async function adminJSON(path, body) {
+  const response = await adminRequest(path, body);
+  if (!response.ok) throw Error();
+  return response.json();
+}
+// Hand a fetched Blob to the browser's download manager.
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = node('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 async function bootAdmin() {
   try {
     const response = await adminRequest('/api/admin/session');
@@ -386,18 +403,11 @@ async function downloadXML(keys) {
       ),
     });
     if (!response.ok) throw Error();
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const a = node('a');
-    a.href = url;
-    a.download =
+    const filename =
       keys.length === 1
         ? lampXMLFilename(loxoneData.lights.find(light => light.key === keys[0]).name)
         : 'Hue2Lox-Auswahl.xml';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(await response.blob(), filename);
     document.querySelector('#loxone-message').textContent = include
       ? t('XML heruntergeladen. Die Datei enthält dein Zugriffstoken.')
       : t('XML heruntergeladen. Token-Platzhalter in Loxone ersetzen.');
@@ -549,14 +559,7 @@ document.querySelector('#download-model-catalog').addEventListener('click', asyn
     if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/zip')) throw Error();
     const blob = await response.blob();
     if (!blob.size) throw Error();
-    const url = URL.createObjectURL(blob),
-      link = node('a');
-    link.href = url;
-    link.download = 'Hue-Modelltabelle.zip';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(blob, 'Hue-Modelltabelle.zip');
     message.textContent = t(' Download gestartet.');
   } catch (error) {
     message.textContent = t(' Download fehlgeschlagen. Verbindung zu Hue2Lox prüfen und erneut versuchen.');

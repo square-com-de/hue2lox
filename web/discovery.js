@@ -25,9 +25,7 @@ async function loadMiniserver() {
   const session = adminSession;
   if (!session) return;
   try {
-    const response = await adminRequest('/api/admin/miniserver');
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/miniserver');
     if (session !== adminSession) return;
     document.querySelector('#miniserver-name').value = result.miniserver?.name || 'Loxone Miniserver';
     document.querySelector('#miniserver-url').value = result.miniserver?.url || '';
@@ -48,9 +46,7 @@ async function findDevices(kind) {
   message.textContent = t('Suche im lokalen Netzwerk …');
   list.replaceChildren();
   try {
-    const response = await adminRequest('/api/admin/discovery', { kind });
-    if (!response.ok) throw Error();
-    const result = await response.json();
+    const result = await adminJSON('/api/admin/discovery', { kind });
     if (session !== adminSession) return;
     for (const device of result.devices) {
       const row = node('div', undefined, 'discovery-result');
