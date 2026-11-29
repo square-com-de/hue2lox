@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.3
+
+- Security: upgrade musl and musl-utils to 1.2.6-r3 on top of the pinned base image (CVE-2026-107891); compliance evidence updated for AMD64/ARM64.
+- Login, header and sidebar use the shared compact suite layout: DE/EN switch, show-password toggle, header icons, signed-in user and running version in the sidebar footer, restored Hue favicon. Authentication and APIs are unchanged.
+- Source ZIP reproduction is independent of the build host timezone (#44).
+- Clearer HTTP/HTTPS, Traefik, Docker, Podman and native installation guidance; product-first README.
+- Ruff and Prettier formatting enforced in the quality checks; no behavior change.
+- Sicherheitsupdate für musl (CVE-2026-107891), überarbeitete Anmeldung, Kopfzeile und Sidebar, zeitzonenunabhängiges Quell-ZIP, klarere Installationsanleitungen und einheitliche Codeformatierung. Daten und Bedienung bleiben unverändert.
+
+[Details / Hinweise](docs/RELEASE-NOTES-1.0.3.md)
+
 ## 1.0.2
 
 - Consolidate DE/EN runtime support and installation guidance; distinguish tested Podman Desktop 1.30.5/macOS ARM64 from Linux Docker/Compose and experimental native deployment.

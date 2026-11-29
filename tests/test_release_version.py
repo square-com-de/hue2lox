@@ -81,5 +81,7 @@ class VersionPageTests(unittest.TestCase):
             self.assertIn((value or 'Version unbekannt').encode(), body)
             self.assertNotIn(b'Version 2', body)
             self.assertNotIn(b'__HUE2LOX_RELEASE__', body)
+            self.assertNotIn('Hue2Lox · Hue2Lox'.encode(), body)
+            self.assertIn(b'class="login-release"', body)
             self.assertEqual(int(headers['Content-Length']), len(body))
             self.assertEqual(headers['Cache-Control'], 'no-store')

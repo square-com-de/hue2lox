@@ -630,10 +630,8 @@ function lampIconPicker(light) {
 })();
 
 // The server release label already includes the product name.
-(() => {
-  const release = document.querySelector('#release-version');
-  if (!release) return;
+for (const release of document.querySelectorAll('#release-version, .login-release')) {
   const version = release.textContent.trim().replace(/^Hue2Lox\s*(?:[·:]\s*)?/i, '');
   release.textContent = 'hue2lox · ' + version;
   release.title = release.textContent;
-})();
+}

@@ -26,7 +26,7 @@ Für eine **Neuinstallation** auf einem Linux-Server oder einer VM mit bereits i
 ```sh
 mkdir hue2lox &&
 cd hue2lox &&
-curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.2/docker/compose.quickstart.yaml &&
+curl --fail --location --output compose.yaml https://raw.githubusercontent.com/square-com-de/hue2lox/v1.0.3/docker/compose.quickstart.yaml &&
 docker compose up -d --wait &&
 docker compose ps
 ```
@@ -37,7 +37,7 @@ docker compose ps
 
 **Dieser Start verwendet HTTP ohne TLS.** Nur im vertrauenswürdigen LAN verwenden. HTTPS muss ausdrücklich eingerichtet werden: [Traefik/Reverse Proxy oder direkte Zertifikate](docs/CONTAINER-SETUP.de.md#http-oder-https). Bei eigenem Hostnamen/Proxy `HUE_PUBLIC_URL` in der Containerumgebung setzen. Die Variable aktiviert selbst kein TLS. Port 8443/18443 allein bedeutet kein HTTPS.
 
-Dieser Schnellstart bindet das aktuell veröffentlichte **1.0.2**, keinen unveröffentlichten Kandidaten und kein `latest`. [Release und Prüfsummen](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.2) · [Runtime-Prüfumfang](docs/RUNTIME-SUPPORT.de.md).
+Dieser Schnellstart bindet das aktuell veröffentlichte **1.0.3**, keinen unveröffentlichten Kandidaten und kein `latest`. [Release und Prüfsummen](https://github.com/square-com-de/hue2lox/releases/tag/v1.0.3) · [Runtime-Prüfumfang](docs/RUNTIME-SUPPORT.de.md).
 
 ## Erste Nutzung
 
