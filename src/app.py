@@ -314,6 +314,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/hue-go/state' and os.environ.get('HUE_LEGACY_ENABLED', '1') != '1':
             self.send_json(404, {'status': 'error', 'error': 'not_found'})
             return
+        self.close_connection = True
+        # Authenticate before resolving the path so unknown and known light/scene
+        # paths are indistinguishable to callers without the control token.
+        if os.environ.get('HUE_WRITES_ENABLED') != '1':
+            self.send_json(403, {'status': 'error', 'error': 'writes_disabled'})
+            return
+        try:
+            token = Path(os.environ.get('HUE_CONTROL_TOKEN_FILE', '/run/secrets/control_token')).read_text().strip()
+        except OSError:
+            self.send_json(503, {'status': 'error', 'error': 'control_not_configured'})
+            return
+        authorization = self.headers.get('Authorization', '')
+        if len(token) < 32 or not hmac.compare_digest(authorization.encode(), ('Bearer ' + token).encode()):
+            self.send_json(401, {'status': 'error', 'error': 'unauthorized'})
+            return
         try:
             scene_command = self.path.startswith('/api/scenes/')
             target = (
@@ -329,19 +344,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if target is not None:
             request_monitor.update(getattr(self, 'monitor_handle', None), path=self.path)
-        self.close_connection = True
-        if os.environ.get('HUE_WRITES_ENABLED') != '1':
-            self.send_json(403, {'status': 'error', 'error': 'writes_disabled'})
-            return
-        try:
-            token = Path(os.environ.get('HUE_CONTROL_TOKEN_FILE', '/run/secrets/control_token')).read_text().strip()
-        except OSError:
-            self.send_json(503, {'status': 'error', 'error': 'control_not_configured'})
-            return
-        authorization = self.headers.get('Authorization', '')
-        if len(token) < 32 or not hmac.compare_digest(authorization.encode(), ('Bearer ' + token).encode()):
-            self.send_json(401, {'status': 'error', 'error': 'unauthorized'})
-            return
         if self.headers.get('Transfer-Encoding') is not None or len(self.headers.get_all('Content-Length', [])) != 1:
             self.send_json(400, {'status': 'error', 'error': 'invalid_length'})
             return
