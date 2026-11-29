@@ -1,4 +1,7 @@
 FROM python:3.15-alpine@sha256:2699b90f4d562a22e2dd076c82f964032f64814204bff36d271a54ba4cc2c7e2
+# Security fix on top of the pinned base until the official image ships it
+# (musl CVE-2026-107891). Versions must match compliance/*-base-packages.json.
+RUN apk add --no-cache --upgrade musl=1.2.6-r3 musl-utils=1.2.6-r3
 # Hue2Lox uses only the standard library. Remove unused package tooling and
 # ensurepip's bundled wheels instead of shipping vulnerable vendored libraries.
 RUN python -m pip uninstall --yes pip \
