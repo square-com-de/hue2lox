@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import config
 from pathlib import Path
 import socket
 import ssl
@@ -57,7 +58,7 @@ class BridgeConnection(http.client.HTTPSConnection):
 
 
 def tls_context():
-    context = ssl.create_default_context(cafile=os.environ.get('HUE_CA_FILE', '/app/trust/huebridge-ca.pem'))
+    context = ssl.create_default_context(cafile=config.hue_ca_file())
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     if not context.hostname_checks_common_name:
         raise RuntimeError('TLS runtime lacks required CN validation')

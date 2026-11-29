@@ -3,7 +3,7 @@
 import scenes
 import lamp_types
 import io
-import os
+import config
 import re
 import xml.etree.ElementTree as ET
 from bridge_store import read_registry, ensure_short_names
@@ -42,7 +42,7 @@ def lights():
                     'enabled_modes': lamp_types.chosen(light, commands),
                     **lamp_types.details(light),
                     'available': available,
-                    'writes_enabled': os.environ.get('HUE_WRITES_ENABLED') == '1',
+                    'writes_enabled': config.writes_enabled(),
                 }
             )
     return result

@@ -1,30 +1,29 @@
-import lamp_types
+"""Hue2Lox HTTP(S) server: admin UI and API, health/status and Loxone control commands."""
 
-"""HTTPS health, Hue Go status and explicitly enabled state commands."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import json
-import io
-import zipfile
 import os
-import ssl
 import socket
+import ssl
 import threading
 import time
-import request_monitor
-import discovery
-import scenes
-import scene_switch
-import bridge_admin
-import dashboard
-import admin_auth
-import public_address
-import release_version
-import loxone_export
 from urllib.parse import urlsplit
-from hue_client import read_status, state_payload, write_state, BridgeRequestError, decode_json_document
-from pathlib import Path
-import hmac
+
+import admin_auth
+import bridge_admin
+import config
+import dashboard
+import discovery
+import lamp_types
+import loxone_export
+import public_address
+import request_monitor
+import scene_switch
+import scenes
+import static_assets
 from dashboard import overview
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from hue_client import BridgeRequestError, decode_json_document, read_status, state_payload, write_state
 
 
 def parse_request_json(raw):
@@ -124,24 +123,43 @@ class Handler(BaseHTTPRequestHandler):
             self._reading_headers = False
             self._header_timer.cancel()
 
-    def read_body(self, length):
+    def read_body_until_deadline(self, length):
+        """Read up to length bytes within the request deadline.
+
+        Returns (body, error) where error is None, 'eof', 'timeout' or 'io_error'.
+        """
         deadline = time.monotonic() + getattr(self.server, 'request_timeout', 5)
         body = bytearray()
-        while len(body) < length:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ValueError('body deadline exceeded')
-            self.connection.settimeout(remaining)
-            chunk = self.rfile.read1(length - len(body))
-            if not chunk:
-                raise ValueError('incomplete body')
-            body.extend(chunk)
-        return bytes(body)
+        try:
+            while len(body) < length:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return bytes(body), 'timeout'
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(length - len(body))
+                if not chunk:
+                    return bytes(body), 'eof'
+                body.extend(chunk)
+        except TimeoutError:
+            return bytes(body), 'timeout'
+        except OSError:
+            return bytes(body), 'io_error'
+        return bytes(body), None
+
+    def read_body(self, length):
+        body, error = self.read_body_until_deadline(length)
+        if error == 'timeout':
+            raise ValueError('body deadline exceeded')
+        if error == 'eof':
+            raise ValueError('incomplete body')
+        if error is not None:
+            raise OSError('body read failed')
+        return body
 
     def do_GET(self):
-        if self.path == '/assets/hue-models.csv':
+        if self.path in static_assets.REDIRECTS:
             self.send_response(302)
-            self.send_header('Location', '/assets/hue-models.zip')
+            self.send_header('Location', static_assets.REDIRECTS[self.path])
             self.send_header('Content-Length', '0')
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
@@ -149,139 +167,91 @@ class Handler(BaseHTTPRequestHandler):
         if request_monitor.control_path(self.path):
             self.wrong_control_method()
             return
-        assets = {
-            '/assets/project-license.txt': ('../LICENSE', 'text/plain; charset=utf-8'),
-            '/assets/project-notice.txt': ('../NOTICE', 'text/plain; charset=utf-8'),
-            '/assets/third-party-notices.txt': ('../THIRD-PARTY-NOTICES.md', 'text/plain; charset=utf-8'),
-            '/assets/i18n.js': ('i18n.js', 'text/javascript; charset=utf-8'),
-            '/assets/locales/de.js': ('locales/de.js', 'text/javascript; charset=utf-8'),
-            '/assets/locales/en.js': ('locales/en.js', 'text/javascript; charset=utf-8'),
-            '/tutorial/en': ('tutorial-en.html', 'text/html; charset=utf-8'),
-            '/licenses': ('licenses.html', 'text/html; charset=utf-8'),
-            '/assets/catalog-license.txt': (
-                '../catalog/LICENSE-zigbee-herdsman-converters',
-                'text/plain; charset=utf-8',
-            ),
-            '/assets/hue-models.zip': ('../catalog/hue-models.csv', 'application/zip'),
-            '/': ('index.html', 'text/html; charset=utf-8'),
-            '/tutorial': ('tutorial.html', 'text/html; charset=utf-8'),
-            '/assets/tutorial.css': ('tutorial.css', 'text/css; charset=utf-8'),
-            '/assets/tutorial-config.png': ('tutorial-config.png', 'image/png'),
-            '/assets/tutorial-commands.png': ('tutorial-commands.png', 'image/png'),
-            '/assets/tutorial-monitor.png': ('tutorial-monitor.png', 'image/png'),
-            '/assets/app.css': ('app.css', 'text/css; charset=utf-8'),
-            '/assets/sidebar-icons.svg': ('sidebar-icons.svg', 'image/svg+xml'),
-            '/assets/sidebar-icons-license.txt': ('sidebar-icons-LICENSE.txt', 'text/plain; charset=utf-8'),
-            '/assets/monitor.js': ('monitor.js', 'text/javascript; charset=utf-8'),
-            '/assets/discovery-help.js': ('discovery-help.js', 'text/javascript; charset=utf-8'),
-            '/assets/discovery.js': ('discovery.js', 'text/javascript; charset=utf-8'),
-            '/assets/scenes.js': ('scenes.js', 'text/javascript; charset=utf-8'),
-            '/assets/bridges.js': ('bridges.js', 'text/javascript; charset=utf-8'),
-            '/assets/admin.js': ('admin.js', 'text/javascript; charset=utf-8'),
-            '/assets/app.js': ('app.js', 'text/javascript; charset=utf-8'),
-            '/assets/lamp-icons.js': ('lamp-icons.js', 'text/javascript; charset=utf-8'),
-            '/assets/hue2lox-logo.png': ('hue2lox-logo.png', 'image/png'),
-            '/assets/octopus.png': ('octopus.png', 'image/png'),
-        }
-        if self.path in assets:
-            filename, content_type = assets[self.path]
-            if self.path == '/assets/hue-models.zip':
-                buffer = io.BytesIO()
-                catalog = Path(__file__).resolve().parent.parent / 'catalog'
-                with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
-                    for source, target in [
-                        ('hue-models.csv', 'Hue-Modelltabelle.csv'),
-                        ('LICENSE-zigbee-herdsman-converters', 'LICENSE.txt'),
-                        ('README.md', 'SOURCE.md'),
-                    ]:
-                        archive.writestr(target, (catalog / source).read_bytes())
-                body = buffer.getvalue()
-            else:
-                body = (Path(__file__).resolve().parent.parent / 'web' / filename).read_bytes()
-            if self.path == '/':
-                version = release_version.installed_version() or 'Version unbekannt'
-                body = body.replace(b'__HUE2LOX_RELEASE__', version.encode('utf-8'))
-            self.send_response(200)
-            self.send_header('Content-Type', content_type)
-            if self.path == '/assets/hue-models.zip':
-                self.send_header('Content-Disposition', 'attachment; filename="Hue-Modelltabelle.zip"')
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.send_header(
-                'Content-Security-Policy',
-                "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-            )
-            self.end_headers()
-            self.wfile.write(body)
+        asset = static_assets.load(self.path)
+        if asset is not None:
+            self.send_asset(*asset)
             return
-        if self.path == '/api/admin/session':
-            entry = self.require_admin()
-            if entry:
-                self.send_json(200, {'status': 'ok', 'username': entry['username'], 'csrf': entry['csrf']})
-            return
-        if self.path == '/api/admin/bridges':
-            if self.require_admin():
-                try:
-                    self.send_json(200, {'status': 'ok', 'bridges': bridge_admin.list_bridges()})
-                except (ValueError, OSError, KeyError):
-                    self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
-            return
-        if self.path == '/api/admin/monitor':
-            if self.require_admin():
-                self.send_json(200, {'status': 'ok', **request_monitor.snapshot()})
-            return
-        if self.path == '/api/admin/miniserver':
-            if self.require_admin():
-                try:
-                    self.send_json(200, {'status': 'ok', 'miniserver': discovery.saved_miniserver()})
-                except (ValueError, OSError, KeyError):
-                    self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
-            return
-        if self.path == '/api/admin/scenes':
-            if self.require_admin():
-                try:
-                    items = scenes.available_scenes()
-                    for item in items:
-                        item['writes_enabled'] = os.environ.get('HUE_WRITES_ENABLED') == '1'
-                    self.send_json(200, {'status': 'ok', 'base_url': loxone_export.public_url(), 'scenes': items})
-                except (ValueError, OSError, KeyError):
-                    self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
-            return
-        if self.path == '/api/admin/lights':
-            if self.require_admin():
-                try:
-                    self.send_json(
-                        200, {'status': 'ok', 'base_url': loxone_export.public_url(), 'lights': loxone_export.lights()}
-                    )
-                except (ValueError, OSError, KeyError):
-                    self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
-            return
-        if self.path == '/api/overview':
-            if not self.require_admin():
-                return
-            try:
-                self.send_json(200, overview())
-            except Exception:
-                self.send_json(503, {'status': 'error', 'error': 'overview_unavailable'})
-            return
-        if self.path == '/health':
-            result = {'status': 'ok'}
-        elif self.path == '/hue-go/status':
-            if os.environ.get('HUE_LEGACY_ENABLED', '1') != '1':
-                self.send_error(404)
-                return
-            try:
-                result = read_status()
-            except Exception as error:
-                # Never include bridge response bodies, headers, or credentials.
-                print('Hue status failed: ' + type(error).__name__, flush=True)
-                self.send_json(502, {'status': 'error', 'error': 'bridge_unavailable'})
-                return
-        else:
+        route = GET_ROUTES.get(self.path)
+        if route is None:
             self.send_error(404)
             return
+        route(self)
+
+    def send_asset(self, body, content_type, extra_headers):
+        self.send_response(200)
+        self.send_header('Content-Type', content_type)
+        for name, value in extra_headers.items():
+            self.send_header(name, value)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', static_assets.CONTENT_SECURITY_POLICY)
+        self.end_headers()
+        self.wfile.write(body)
+
+    # GET routes. Admin routes answer 403/401 themselves via require_admin().
+
+    def get_health(self):
+        self.send_json(200, {'status': 'ok'})
+
+    def get_legacy_status(self):
+        if not config.legacy_enabled():
+            self.send_error(404)
+            return
+        try:
+            result = read_status()
+        except Exception as error:
+            # Never include bridge response bodies, headers, or credentials.
+            print('Hue status failed: ' + type(error).__name__, flush=True)
+            self.send_json(502, {'status': 'error', 'error': 'bridge_unavailable'})
+            return
         self.send_json(200, result)
+
+    def get_session(self):
+        entry = self.require_admin()
+        if entry:
+            self.send_json(200, {'status': 'ok', 'username': entry['username'], 'csrf': entry['csrf']})
+
+    def get_overview(self):
+        if not self.require_admin():
+            return
+        try:
+            self.send_json(200, overview())
+        except Exception:
+            self.send_json(503, {'status': 'error', 'error': 'overview_unavailable'})
+
+    def get_monitor(self):
+        if self.require_admin():
+            self.send_json(200, {'status': 'ok', **request_monitor.snapshot()})
+
+    def send_admin_config(self, build):
+        """Send build() for a signed-in admin; unreadable configuration is a 503."""
+        if not self.require_admin():
+            return
+        try:
+            result = build()
+        except (ValueError, OSError, KeyError):
+            self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
+            return
+        self.send_json(200, {'status': 'ok', **result})
+
+    def get_bridges(self):
+        self.send_admin_config(lambda: {'bridges': bridge_admin.list_bridges()})
+
+    def get_miniserver(self):
+        self.send_admin_config(lambda: {'miniserver': discovery.saved_miniserver()})
+
+    def get_lights(self):
+        self.send_admin_config(lambda: {'base_url': loxone_export.public_url(), 'lights': loxone_export.lights()})
+
+    def get_scenes(self):
+        def build():
+            items = scenes.available_scenes()
+            for item in items:
+                item['writes_enabled'] = config.writes_enabled()
+            return {'base_url': loxone_export.public_url(), 'scenes': items}
+
+        self.send_admin_config(build)
 
     def do_PUT(self):
         self.monitor_reason = None
@@ -311,17 +281,17 @@ class Handler(BaseHTTPRequestHandler):
             self.monitor_reason = None
 
     def control_put(self):
-        if self.path == '/hue-go/state' and os.environ.get('HUE_LEGACY_ENABLED', '1') != '1':
+        if self.path == '/hue-go/state' and not config.legacy_enabled():
             self.send_json(404, {'status': 'error', 'error': 'not_found'})
             return
         self.close_connection = True
         # Authenticate before resolving the path so unknown and known light/scene
         # paths are indistinguishable to callers without the control token.
-        if os.environ.get('HUE_WRITES_ENABLED') != '1':
+        if not config.writes_enabled():
             self.send_json(403, {'status': 'error', 'error': 'writes_disabled'})
             return
         try:
-            token = Path(os.environ.get('HUE_CONTROL_TOKEN_FILE', '/run/secrets/control_token')).read_text().strip()
+            token = config.control_token_file().read_text().strip()
         except OSError:
             self.send_json(503, {'status': 'error', 'error': 'control_not_configured'})
             return
@@ -354,25 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', '0'))
             if not 0 < length <= 1024:
                 raise ValueError('invalid length')
-            self.connection.settimeout(5)
-            raw = b''
-            read_error = None
-            deadline = time.monotonic() + getattr(self.server, 'request_timeout', 5)
-            try:
-                while len(raw) < length:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise TimeoutError('body deadline exceeded')
-                    self.connection.settimeout(remaining)
-                    chunk = self.rfile.read1(length - len(raw))
-                    if not chunk:
-                        read_error = 'eof'
-                        break
-                    raw += chunk
-            except TimeoutError:
-                read_error = 'timeout'
-            except OSError:
-                read_error = 'io_error'
+            raw, read_error = self.read_body_until_deadline(length)
             handle = getattr(self, 'monitor_handle', None)
             extra = b''
             # Diagnostic only: never use bytes beyond Content-Length for control.
@@ -403,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {'status': 'error', 'error': 'invalid_state'})
             return
         request_monitor.update(getattr(self, 'monitor_handle', None), values=state)
-        if ('kelvin' in state or 'loxone_lumitech' in state) and os.environ.get('HUE_WHITE_ENABLED') != '1':
+        if ('kelvin' in state or 'loxone_lumitech' in state) and not config.white_enabled():
             self.send_json(403, {'status': 'error', 'error': 'white_disabled'})
             return
         rgb_command = (
@@ -411,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
             or 'loxone_rgb' in state
             or ('loxone_lumitech' in state and 0 < state['loxone_lumitech'] < 200000000)
         )
-        if rgb_command and os.environ.get('HUE_COLOR_ENABLED') != '1':
+        if rgb_command and not config.color_enabled():
             self.send_json(403, {'status': 'error', 'error': 'color_disabled'})
             return
         try:
@@ -482,30 +434,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wrong_control_method()
             return
         self.close_connection = True
-        paths = {
-            '/api/admin/monitor/start',
-            '/api/admin/monitor/stop',
-            '/api/admin/monitor/clear',
-            '/api/admin/discovery',
-            '/api/admin/miniserver',
-            '/api/admin/scenes/switch',
-            '/api/admin/scenes/ignore',
-            '/api/admin/scenes/remove',
-            '/api/admin/scenes/export',
-            '/api/admin/lights/icon',
-            '/api/admin/lights/usage',
-            '/api/admin/lights/ignore',
-            '/api/admin/lights/remove',
-            '/api/admin/login',
-            '/api/admin/logout',
-            '/api/admin/password',
-            '/api/admin/token',
-            '/api/admin/export',
-            '/api/admin/bridges/add',
-            '/api/admin/bridges/pair',
-            '/api/admin/bridges/scan',
-        }
-        if self.path not in paths:
+        if self.path not in POST_ROUTES:
             self.send_error(404)
             return
         try:
@@ -513,127 +442,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(403, {'status': 'error', 'error': 'invalid_origin'})
                 return
             if self.path == '/api/admin/login':
-                body = self.read_admin_json()
-                username, password = body.get('username'), body.get('password')
-                if (
-                    type(username) is not str
-                    or type(password) is not str
-                    or not 1 <= len(username) <= 64
-                    or not 1 <= len(password) <= 256
-                ):
-                    raise ValueError('invalid credentials')
-                token, entry = admin_auth.login(username, password, self.client_address[0])
-                if not entry:
-                    code = 429 if token == 'limited' else 503 if token == 'unconfigured' else 401
-                    self.send_json(code, {'status': 'error', 'error': 'login_' + token})
-                    return
-                # Rotate any previous session on successful login.
-                old_key, _ = admin_auth.session(self.headers.get('Cookie'), touch=False)
-                if old_key:
-                    admin_auth.logout(old_key)
-                self.response_cookie = admin_auth.session_cookie(token, 43200)
-                self.send_json(200, {'status': 'ok', 'username': entry['username'], 'csrf': entry['csrf']})
+                self.post_login()
                 return
             entry = self.require_admin(csrf=True)
             if not entry:
                 return
-            body = self.read_admin_json()
-            if self.path.startswith('/api/admin/monitor/'):
-                action = self.path.rsplit('/', 1)[1]
-                result = {'start': request_monitor.start, 'stop': request_monitor.stop, 'clear': request_monitor.clear}[
-                    action
-                ]()
-                self.send_json(200, {'status': 'ok', **result})
-            elif self.path == '/api/admin/discovery':
-                self.send_json(200, {'status': 'ok', **discovery.search(body.get('kind'))})
-            elif self.path == '/api/admin/miniserver':
-                result = discovery.save_miniserver(body.get('name'), body.get('url'))
-                dashboard.invalidate()
-                self.send_json(200, {'status': 'ok', 'miniserver': result})
-            elif self.path == '/api/admin/scenes/switch':
-                scene_switch.configure(
-                    body.get('bridge_id'),
-                    body.get('scene_id'),
-                    body.get('group_id'),
-                    body.get('confirmation'),
-                    body.get('mode'),
-                )
-                self.send_json(200, {'status': 'ok'})
-            elif self.path in ('/api/admin/scenes/ignore', '/api/admin/scenes/remove'):
-                result = bridge_admin.manage_scene(
-                    body.get('bridge_id'), body.get('scene_id'), self.path.rsplit('/', 1)[1], body.get('ignored', True)
-                )
-                self.send_json(200, {'status': 'ok', **result})
-            elif self.path == '/api/admin/lights/icon':
-                lamp_types.save_icon(body.get('bridge_id'), body.get('light_id'), body.get('icon'))
-                dashboard.invalidate()
-                self.send_json(200, {'status': 'ok'})
-            elif self.path == '/api/admin/lights/usage':
-                lamp_types.save_modes(body.get('bridge_id'), body.get('light_id'), body.get('modes'))
-                dashboard.invalidate()
-                self.send_json(200, {'status': 'ok'})
-            elif self.path.startswith('/api/admin/lights/'):
-                result = bridge_admin.manage_light(
-                    body.get('bridge_id'), body.get('light_id'), self.path.rsplit('/', 1)[1], body.get('ignored', True)
-                )
-                dashboard.invalidate()
-                self.send_json(200, {'status': 'ok', **result})
-            elif self.path.startswith('/api/admin/bridges/'):
-                if self.path.endswith('/add'):
-                    result = {'bridge': bridge_admin.add_bridge(body.get('name'), body.get('host'))}
-                elif self.path.endswith('/pair'):
-                    result = bridge_admin.pair_bridge(body.get('id'), replace=body.get('replace', False))
-                else:
-                    result = {'bridge': bridge_admin.scan_bridge(body.get('id'))}
-                dashboard.invalidate()
-                self.send_json(200, {'status': 'ok', **result})
-            elif self.path == '/api/admin/password':
-                current, new = body.get('current_password'), body.get('new_password')
-                if (
-                    type(current) is not str
-                    or type(new) is not str
-                    or not 1 <= len(current) <= 256
-                    or not 5 <= len(new) <= 256
-                ):
-                    raise ValueError('invalid password')
-                result = admin_auth.change_password(entry['username'], current, new, self.client_address[0])
-                if result != 'ok':
-                    status = 429 if result == 'limited' else 403 if result == 'invalid' else 503
-                    self.send_json(status, {'status': 'error', 'error': 'password_' + result})
-                    return
-                self.response_cookie = admin_auth.session_cookie('', 0)
-                self.send_json(200, {'status': 'ok'})
-            elif self.path == '/api/admin/logout':
-                admin_auth.logout(self.session_key)
-                self.response_cookie = admin_auth.session_cookie('', 0)
-                self.send_json(200, {'status': 'ok'})
-            elif self.path == '/api/admin/token':
-                self.send_json(200, {'status': 'ok', 'token': admin_auth.control_token()})
-            elif self.path in ('/api/admin/export', '/api/admin/scenes/export'):
-                include = body.get('include_token', False)
-                if type(include) is not bool:
-                    raise ValueError('invalid option')
-                token = admin_auth.control_token() if include else None
-                xml = (
-                    loxone_export.export_xml(
-                        body.get('scenes'), include, token, kind='scenes', language=body.get('language', 'de')
-                    )
-                    if self.path == '/api/admin/scenes/export'
-                    else loxone_export.export_xml(
-                        body.get('lights'),
-                        include,
-                        token,
-                        variants=body.get('variants'),
-                        language=body.get('language', 'de'),
-                    )
-                )
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/xml; charset=utf-8')
-                self.send_header('Content-Disposition', 'attachment; filename="Hue2Lox-Loxone.xml"')
-                self.send_header('Content-Length', str(len(xml)))
-                self.security_headers()
-                self.end_headers()
-                self.wfile.write(xml)
+            POST_ROUTES[self.path](self, entry, self.read_admin_json())
         except bridge_admin.BridgeError as error:
             self.send_json(error.status, {'status': 'error', 'error': error.code})
         except BridgeRequestError:
@@ -642,6 +456,131 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {'status': 'error', 'error': 'invalid_request'})
         except (OSError, KeyError):
             self.send_json(503, {'status': 'error', 'error': 'configuration_unavailable'})
+
+    # POST routes. Origin, session and CSRF are checked in do_POST; errors raised
+    # here are mapped to JSON responses there.
+
+    def post_login(self):
+        body = self.read_admin_json()
+        username, password = body.get('username'), body.get('password')
+        if (
+            type(username) is not str
+            or type(password) is not str
+            or not 1 <= len(username) <= 64
+            or not 1 <= len(password) <= 256
+        ):
+            raise ValueError('invalid credentials')
+        token, entry = admin_auth.login(username, password, self.client_address[0])
+        if not entry:
+            code = 429 if token == 'limited' else 503 if token == 'unconfigured' else 401
+            self.send_json(code, {'status': 'error', 'error': 'login_' + token})
+            return
+        # Rotate any previous session on successful login.
+        old_key, _ = admin_auth.session(self.headers.get('Cookie'), touch=False)
+        if old_key:
+            admin_auth.logout(old_key)
+        self.response_cookie = admin_auth.session_cookie(token, 43200)
+        self.send_json(200, {'status': 'ok', 'username': entry['username'], 'csrf': entry['csrf']})
+
+    def post_logout(self, entry, body):
+        admin_auth.logout(self.session_key)
+        self.response_cookie = admin_auth.session_cookie('', 0)
+        self.send_json(200, {'status': 'ok'})
+
+    def post_password(self, entry, body):
+        current, new = body.get('current_password'), body.get('new_password')
+        if type(current) is not str or type(new) is not str or not 1 <= len(current) <= 256 or not 5 <= len(new) <= 256:
+            raise ValueError('invalid password')
+        result = admin_auth.change_password(entry['username'], current, new, self.client_address[0])
+        if result != 'ok':
+            status = 429 if result == 'limited' else 403 if result == 'invalid' else 503
+            self.send_json(status, {'status': 'error', 'error': 'password_' + result})
+            return
+        self.response_cookie = admin_auth.session_cookie('', 0)
+        self.send_json(200, {'status': 'ok'})
+
+    def post_token(self, entry, body):
+        self.send_json(200, {'status': 'ok', 'token': admin_auth.control_token()})
+
+    def post_monitor(self, entry, body):
+        action = {'start': request_monitor.start, 'stop': request_monitor.stop, 'clear': request_monitor.clear}
+        self.send_json(200, {'status': 'ok', **action[self.path.rsplit('/', 1)[1]]()})
+
+    def post_discovery(self, entry, body):
+        self.send_json(200, {'status': 'ok', **discovery.search(body.get('kind'))})
+
+    def post_miniserver(self, entry, body):
+        result = discovery.save_miniserver(body.get('name'), body.get('url'))
+        dashboard.invalidate()
+        self.send_json(200, {'status': 'ok', 'miniserver': result})
+
+    def post_scene_switch(self, entry, body):
+        scene_switch.configure(
+            body.get('bridge_id'),
+            body.get('scene_id'),
+            body.get('group_id'),
+            body.get('confirmation'),
+            body.get('mode'),
+        )
+        self.send_json(200, {'status': 'ok'})
+
+    def post_scene_manage(self, entry, body):
+        action = self.path.rsplit('/', 1)[1]
+        result = bridge_admin.manage_scene(
+            body.get('bridge_id'), body.get('scene_id'), action, body.get('ignored', True)
+        )
+        self.send_json(200, {'status': 'ok', **result})
+
+    def post_light_icon(self, entry, body):
+        lamp_types.save_icon(body.get('bridge_id'), body.get('light_id'), body.get('icon'))
+        dashboard.invalidate()
+        self.send_json(200, {'status': 'ok'})
+
+    def post_light_usage(self, entry, body):
+        lamp_types.save_modes(body.get('bridge_id'), body.get('light_id'), body.get('modes'))
+        dashboard.invalidate()
+        self.send_json(200, {'status': 'ok'})
+
+    def post_light_manage(self, entry, body):
+        action = self.path.rsplit('/', 1)[1]
+        result = bridge_admin.manage_light(
+            body.get('bridge_id'), body.get('light_id'), action, body.get('ignored', True)
+        )
+        dashboard.invalidate()
+        self.send_json(200, {'status': 'ok', **result})
+
+    def post_bridge_add(self, entry, body):
+        self.bridge_changed({'bridge': bridge_admin.add_bridge(body.get('name'), body.get('host'))})
+
+    def post_bridge_pair(self, entry, body):
+        self.bridge_changed(bridge_admin.pair_bridge(body.get('id'), replace=body.get('replace', False)))
+
+    def post_bridge_scan(self, entry, body):
+        self.bridge_changed({'bridge': bridge_admin.scan_bridge(body.get('id'))})
+
+    def bridge_changed(self, result):
+        dashboard.invalidate()
+        self.send_json(200, {'status': 'ok', **result})
+
+    def post_export(self, entry, body):
+        include = body.get('include_token', False)
+        if type(include) is not bool:
+            raise ValueError('invalid option')
+        token = admin_auth.control_token() if include else None
+        language = body.get('language', 'de')
+        if self.path == '/api/admin/scenes/export':
+            xml = loxone_export.export_xml(body.get('scenes'), include, token, kind='scenes', language=language)
+        else:
+            xml = loxone_export.export_xml(
+                body.get('lights'), include, token, variants=body.get('variants'), language=language
+            )
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/xml; charset=utf-8')
+        self.send_header('Content-Disposition', 'attachment; filename="Hue2Lox-Loxone.xml"')
+        self.send_header('Content-Length', str(len(xml)))
+        self.security_headers()
+        self.end_headers()
+        self.wfile.write(xml)
 
     def security_headers(self):
         self.send_header('Cache-Control', 'no-store')
@@ -676,6 +615,44 @@ class Handler(BaseHTTPRequestHandler):
         self.security_headers()
         self.end_headers()
         self.wfile.write(body)
+
+
+GET_ROUTES = {
+    '/health': Handler.get_health,
+    '/hue-go/status': Handler.get_legacy_status,
+    '/api/overview': Handler.get_overview,
+    '/api/admin/session': Handler.get_session,
+    '/api/admin/bridges': Handler.get_bridges,
+    '/api/admin/monitor': Handler.get_monitor,
+    '/api/admin/miniserver': Handler.get_miniserver,
+    '/api/admin/scenes': Handler.get_scenes,
+    '/api/admin/lights': Handler.get_lights,
+}
+
+# Login is handled before the session check; the entry only marks the path as known.
+POST_ROUTES = {
+    '/api/admin/login': None,
+    '/api/admin/logout': Handler.post_logout,
+    '/api/admin/password': Handler.post_password,
+    '/api/admin/token': Handler.post_token,
+    '/api/admin/monitor/start': Handler.post_monitor,
+    '/api/admin/monitor/stop': Handler.post_monitor,
+    '/api/admin/monitor/clear': Handler.post_monitor,
+    '/api/admin/discovery': Handler.post_discovery,
+    '/api/admin/miniserver': Handler.post_miniserver,
+    '/api/admin/scenes/switch': Handler.post_scene_switch,
+    '/api/admin/scenes/ignore': Handler.post_scene_manage,
+    '/api/admin/scenes/remove': Handler.post_scene_manage,
+    '/api/admin/scenes/export': Handler.post_export,
+    '/api/admin/lights/icon': Handler.post_light_icon,
+    '/api/admin/lights/usage': Handler.post_light_usage,
+    '/api/admin/lights/ignore': Handler.post_light_manage,
+    '/api/admin/lights/remove': Handler.post_light_manage,
+    '/api/admin/export': Handler.post_export,
+    '/api/admin/bridges/add': Handler.post_bridge_add,
+    '/api/admin/bridges/pair': Handler.post_bridge_pair,
+    '/api/admin/bridges/scan': Handler.post_bridge_scan,
+}
 
 
 def tls_context(environ):

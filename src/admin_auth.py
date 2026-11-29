@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import config
 from pathlib import Path
 import secrets
 import threading
@@ -44,7 +45,7 @@ LIFETIME = 43200
 
 
 def credential_path():
-    return Path(os.environ.get('HUE_ADMIN_AUTH_FILE', '/data/admin_auth.json'))
+    return config.admin_auth_file()
 
 
 def create_credentials(username, password):
@@ -178,7 +179,7 @@ def logout(key):
 
 
 def control_token():
-    token = Path(os.environ.get('HUE_CONTROL_TOKEN_FILE', '/run/secrets/control_token')).read_text().strip()
+    token = config.control_token_file().read_text().strip()
     if not 32 <= len(token) <= 512 or not token.isascii() or any(ord(c) < 33 or ord(c) > 126 for c in token):
         raise ValueError('invalid control token')
     return token
